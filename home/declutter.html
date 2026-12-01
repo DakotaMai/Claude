@@ -159,12 +159,12 @@ const DEF = () => ({
     { id: "kit", name: "Kitchen", hot: ["Clean out the fridge", "Kitchen cupboards: food and tins", "Kitchen cupboards: pans, tubs and lids", "Kitchen cupboards: mugs, glasses and plates", "Kitchen bookcase", "Worktops and the kettle corner", "The junk drawer"] },
     { id: "liv", name: "Front room", hot: ["Bookcase", "Front room cupboard", "Coffee table", "Sofa, cushions and throws", "Cables and chargers"] },
     { id: "bed", name: "Bedroom", hot: ["Cupboards and wardrobe", "Shelves", "Clothes: tops and jumpers (keep, donate, bin)", "Clothes: trousers, dresses and coats", "Shoes and bags", "Bedside tables", "Under the bed"] },
-    { id: "ovr", name: "The overwhelmed spot", hot: ["The worst pile in the house (rename me)", "The next worst pile (rename me)"] },
+    { id: "ovr", name: "Weekend big jobs", hot: ["The worst pile in the house (rename me)", "The next worst pile (rename me)", "Wardrobe: full clothes sort", "Paperwork mountain", "Anywhere you've been avoiding (rename me)"] },
     { id: "bath", name: "Bathroom", hot: ["Sink surround", "Shower and bath shelf", "Under-sink cupboard", "Out-of-date products and samples"] },
     { id: "hall", name: "Hall and stairs", hot: ["Shoes by the door", "Coats on the hooks", "The stairs pile", "Keys, post and bags"] },
     { id: "desk", name: "Desk and paperwork", hot: ["Desk surface", "Post and paperwork pile", "Cables and old tech"] }
   ].map(r => ({ id: r.id, name: r.name, hot: r.hot.map((t, i) => ({ id: r.id + i, t, done: false })) })),
-  rota: { 1: "kit", 2: "liv", 3: "bed", 4: "bath", 5: "desk", 6: "ovr", 0: "" },
+  rota: { 1: "kit", 2: "liv", 3: "bed", 4: "bath", 5: "desk", 6: "ovr", 0: "ovr" },
   clean: { 1: "Hoover downstairs", 2: "Dust the front room", 3: "Hoover upstairs", 4: "Dust the bedroom and landing", 5: "Hoover downstairs", 6: "Dust the kitchen shelves and bookcase", 0: "" },
   reset: ["Rubbish round: empty the bins and take the trash out", "Clear the kitchen worktops", "10-thing pickup: back to their homes", "Sofa and cushions reset", "Anything on the stairs goes up"],
   log: {}
@@ -216,7 +216,7 @@ function render() {
     $("mTitle").textContent = "Rest day"; $("mRoom").textContent = "";
     $("mission").innerHTML = `<li class="note">No zone today. Do the reset if you can, and enjoy the space you've made.</li>`;
   } else {
-    $("mTitle").textContent = tr.id === "ovr" ? "Rescue one overwhelmed spot" : "Today's declutter"; $("mRoom").textContent = tr.name;
+    $("mTitle").textContent = tr.id === "ovr" ? "Weekend big job" : "Today's declutter"; $("mRoom").textContent = tr.name;
     const doneToday = tr.hot.filter(h => (d.mission || []).includes(h.id));
     const next = tr.hot.filter(h => !h.done).slice(0, Math.max(0, 3 - doneToday.length));
     const items = doneToday.concat(next);
@@ -269,7 +269,7 @@ document.addEventListener("click", e => {
   else if (b.id === "addRoom") { const v = $("newRoom").value.trim(); if (v) { S.rooms.push({ id: "r" + uid(), name: v.slice(0, 40), hot: [] }); $("newRoom").value = ""; save(); } }
   else if (b.id === "addReset") { const v = $("newReset").value.trim(); if (v) { S.reset.push(v.slice(0, 80)); $("newReset").value = ""; save(); } }
   else if (b.id === "tbtn") toggleTimer();
-  else if (b.id === "tlen" && !timer) setLen(tLen === 15 ? 30 : 15);
+  else if (b.id === "tlen" && !timer) setLen(NEXT[tLen] || 15);
 });
 document.addEventListener("submit", e => {
   const f = e.target; if (!f.dataset.addhot) return; e.preventDefault();
@@ -277,7 +277,8 @@ document.addEventListener("submit", e => {
   if (v && r) { r.hot.push({ id: "h" + uid(), t: v.slice(0, 80), done: false }); sel = r.id; save(); }
 });
 let tLen = 15;
-function setLen(m) { tLen = m; if (!timer) { $("clock").textContent = `${m}:00`; $("tbtn").textContent = `Start ${m} minutes`; $("tlen").textContent = m === 15 ? "Make it 30" : "Back to 15"; } }
+const NEXT = { 15: 30, 30: 45, 45: 15 };
+function setLen(m) { tLen = m; if (!timer) { $("clock").textContent = `${m}:00`; $("tbtn").textContent = `Start ${m} minutes`; $("tlen").textContent = `Make it ${NEXT[m]}`; } }
 function toggleTimer() {
   if (timer) { clearInterval(timer); timer = null; $("tbar").style.width = "0"; setLen(tLen); return; }
   tEnd = Date.now() + tLen * 60000; $("tbtn").textContent = "Stop";
@@ -289,7 +290,7 @@ function toggleTimer() {
 function merge(d) { if (d && Array.isArray(d.rooms)) S = Object.assign(DEF(), d, { log: d.log || {}, rota: d.rota || DEF().rota, clean: d.clean || DEF().clean, reset: Array.isArray(d.reset) ? d.reset : DEF().reset }); }
 try { const l = JSON.parse(localStorage.getItem("declutter") || "null"); merge(l); } catch (_) {}
 render();
-if ((todayRoom() || {}).id === "ovr") setLen(30);
+if ((todayRoom() || {}).id === "ovr") setLen(45);
 setInterval(() => { if (!timer) render(); }, 60000);
 (async () => {
   try {
