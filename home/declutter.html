@@ -1,0 +1,295 @@
+<title>Clear the Clutter</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@600;800&family=Figtree:wght@400;500;600&display=swap">
+<style>
+/* VOICE everyday, calm and encouraging
+   IDEA a fridge chore chart over a floor plan of the house: today's zone lit up, rooms filling as hotspots get cleared
+   PICTURE the floor plan, each room a tile that fills with colour as its clutter hotspots are cleared; today's room glows lemon
+   COLOUR white ground, ink green-black, lemon for today, leaf green for cleared, tomato for things leaving the house
+   TYPE Gabarito 800 display + Figtree text
+   LAYOUT laptop: title row, then plan (left, wide) beside Today column; below, rooms list and the week. Phone: title, plan, today, rest */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121715);--panel:light-dark(#f3f6f2,#1b2320);--ink:light-dark(#17211d,#e9efe9);--mute:light-dark(#56645d,#9fb0a7);--line:light-dark(#d9e2dc,#2c3833);--lemon:light-dark(#ffe14d,#e8c62f);--lemon-ink:#2a2300;--leaf:light-dark(#2e9e6a,#47c98c);--leaf-soft:light-dark(#cdeedb,#1f4a37);--tom:light-dark(#e8492c,#ff7559)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:800 clamp(34px,4.6vw,50px)/1.05 Gabarito,sans-serif;letter-spacing:-.02em;margin:0}
+h2{font:800 24px/1.1 Gabarito,sans-serif;letter-spacing:-.01em;margin:0 0 10px}
+h3{font:600 17px/1.2 Gabarito,sans-serif;margin:0}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px 24px;margin-bottom:18px}
+.head p{margin:4px 0 0;color:var(--mute)}
+.stats{display:flex;gap:18px;flex-wrap:wrap}
+.stat b{display:block;font:800 30px/1 Gabarito,sans-serif;white-space:nowrap}
+.stat span{font-size:13px;color:var(--mute)}
+.top{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:860px){.top{grid-template-columns:minmax(0,1fr)}}
+.plan{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:minmax(112px,auto);gap:6px;background:var(--ink);padding:6px;border-radius:14px}
+.room{position:relative;background:var(--bg);border-radius:9px;padding:10px 11px;overflow:hidden;border:0;text-align:left;color:var(--ink);font:inherit;cursor:pointer;display:flex;flex-direction:column;justify-content:space-between}
+.room .fill{position:absolute;left:0;right:0;bottom:0;background:var(--leaf-soft);transition:height .4s}
+.room>*:not(.fill){position:relative}
+.room b{font:600 15px/1.15 Gabarito,sans-serif}
+.room small{font-size:13px;color:var(--mute)}
+.room.today{background:var(--lemon);color:var(--lemon-ink)}
+.room.today small{color:var(--lemon-ink)}
+.room.today .fill{background:color-mix(in srgb,var(--leaf) 45%,var(--lemon))}
+.room.done small{color:var(--leaf);font-weight:600}
+.room:focus-visible{outline:3px solid var(--tom);outline-offset:-3px}
+.r0{grid-column:span 3;grid-row:span 2}.r1{grid-column:span 3;grid-row:span 2}.r2{grid-column:span 2}.r3{grid-column:span 2}.r4{grid-column:span 2}.r5{grid-column:span 3}.r6{grid-column:span 3}.r7{grid-column:span 2}.r8{grid-column:span 2}.r9{grid-column:span 2}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px}
+.today-col{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--panel);border-radius:14px;padding:16px}
+.card-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.card-h span{font-size:13px;color:var(--mute)}
+.check{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.check label{display:flex;gap:10px;align-items:flex-start;padding:7px 0;cursor:pointer}
+.check input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--leaf);flex:none}
+.check .done span{text-decoration:line-through;color:var(--mute)}
+.btn{font:600 15px Figtree,sans-serif;border:1.5px solid var(--ink);background:transparent;color:var(--ink);border-radius:999px;padding:8px 16px;cursor:pointer;min-height:40px}
+.btn.solid{background:var(--ink);color:var(--bg)}
+.btn.sm{font-size:13px;padding:4px 12px;min-height:32px}
+.btn:hover{opacity:.85}
+.timer{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px}
+.clock{font:800 28px/1 Gabarito,sans-serif;font-variant-numeric:tabular-nums}
+.bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;flex:1 1 120px}
+.bar span{display:block;height:100%;background:var(--leaf)}
+.out{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.out button{border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:10px 6px;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
+.out button b{font:800 24px/1 Gabarito,sans-serif;color:var(--tom)}
+.out button span{font-size:13px}
+.out button:active{transform:scale(.97)}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.lower{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:860px){.lower{grid-template-columns:minmax(0,1fr)}}
+.rooms{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.rcard{border:1.5px solid var(--line);border-radius:12px;padding:12px}
+.rcard.sel{border-color:var(--ink)}
+.rcard ul{list-style:none;margin:8px 0;padding:0}
+.rcard li{display:flex;align-items:flex-start;gap:8px;padding:4px 0}
+.rcard li input{width:18px;height:18px;margin-top:3px;accent-color:var(--leaf);flex:none}
+.rcard li span{flex:1;overflow-wrap:anywhere}
+.rcard li.done span{color:var(--mute);text-decoration:line-through}
+.x{border:0;background:transparent;color:var(--mute);cursor:pointer;font-size:16px;padding:0 4px;min-width:28px;min-height:28px}
+.x:hover{color:var(--tom)}
+.add{display:flex;gap:6px}
+.add input,.field{flex:1;font:16px Figtree,sans-serif;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:7px 10px}
+.week{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 10px;align-items:center}
+.week label{font-weight:600}
+.week select{font:15px Figtree,sans-serif;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:6px 8px}
+.dots{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:10px}
+.dots i{aspect-ratio:1;border-radius:6px;background:var(--line);display:block}
+.dots i.on{background:var(--leaf)}
+.dots i.half{background:var(--leaf-soft)}
+.dots i.now{outline:2px solid var(--ink);outline-offset:1px}
+.dots i.fut{opacity:.3}
+.wd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;font-size:13px;color:var(--mute);text-align:center;margin-top:10px}
+.status{font-size:13px;color:var(--mute)}
+details summary{cursor:pointer;font-weight:600;margin-top:12px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="band"><div class="wrap">
+  <div class="head">
+    <div><h1>Clear the clutter</h1><p id="dateLine">One zone a day, 15 minutes, plus a 10-minute reset.</p></div>
+    <div class="stats">
+      <div class="stat"><b id="sStreak">0</b><span>days in a row</span></div>
+      <div class="stat"><b id="sCleared">0</b><span>hotspots cleared</span></div>
+      <div class="stat"><b id="sOut">0</b><span>things gone this month</span></div>
+    </div>
+  </div>
+
+  <div class="top">
+    <section aria-label="Your home">
+      <div class="plan" id="plan"></div>
+      <div class="legend"><span><i style="background:var(--lemon)"></i>Today's zone</span><span><i style="background:var(--leaf-soft)"></i>Cleared so far</span><span>Tap a room to see its hotspots</span></div>
+    </section>
+
+    <section class="today-col" aria-label="Today">
+      <div class="card">
+        <div class="card-h"><h2 id="mTitle">Today's 15 minutes</h2><span id="mRoom"></span></div>
+        <ul class="check" id="mission"></ul>
+        <div class="timer"><span class="clock" id="clock">15:00</span><div class="bar"><span id="tbar" style="width:0"></span></div><button class="btn solid" id="tbtn" type="button">Start 15 minutes</button></div>
+        <p class="note" id="tnote">Stop when the timer stops. Little and often beats one big blitz.</p>
+      </div>
+      <div class="card">
+        <div class="card-h"><h2>Daily reset</h2><span id="rCount">0 of 5</span></div>
+        <ul class="check" id="reset"></ul>
+      </div>
+      <div class="card">
+        <div class="card-h"><h2>Out the door today</h2><span id="oToday">0 things</span></div>
+        <div class="out" id="out"></div>
+        <p class="note">Tap once per item. Bag it by the front door and it leaves the house this week.</p>
+      </div>
+    </section>
+  </div>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap lower">
+  <section aria-label="Rooms and hotspots">
+    <h2>Hotspots, room by room</h2>
+    <p class="note" style="margin:-4px 0 12px">The spots where clutter gathers. Today's mission takes the next three from today's room. This is a starter list: rename, add or remove to match your house.</p>
+    <div class="rooms" id="rooms"></div>
+    <div class="add" style="margin-top:12px"><input id="newRoom" placeholder="Add a room or area" aria-label="New room name"><button class="btn sm" id="addRoom" type="button">Add room</button></div>
+  </section>
+  <section aria-label="Your week">
+    <div class="card">
+      <h2>Your week</h2>
+      <div class="week" id="week"></div>
+      <div class="wd"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+      <div class="dots" id="dots" aria-label="Last four weeks"></div>
+      <p class="note">Dark green: mission and reset done. Light green: some of it. A day counts toward your streak when you do either.</p>
+      <details><summary>Edit the daily reset</summary>
+        <ul class="check" id="resetEdit" style="margin-top:8px"></ul>
+        <div class="add"><input id="newReset" placeholder="Add a reset job" aria-label="New reset job"><button class="btn sm" id="addReset" type="button">Add</button></div>
+      </details>
+      <p class="status" id="status"></p>
+    </div>
+  </section>
+</div></div>
+
+<script>
+{
+const DEF = () => ({
+  rooms: [
+    { id: "kit", name: "Kitchen", hot: ["Worktops and the kettle corner", "Fridge door and top", "Tubs and lids cupboard", "The junk drawer", "Under the sink"] },
+    { id: "liv", name: "Living room", hot: ["Coffee table", "Sofa, cushions and throws", "Shelves and side tables", "Cables and chargers", "Bags and shoes on the floor"] },
+    { id: "bed", name: "Bedroom", hot: ["The chair pile", "Bedside tables", "Wardrobe floor", "Under the bed", "Sock and pants drawers"] },
+    { id: "bath", name: "Bathroom", hot: ["Sink surround", "Shower and bath shelf", "Under-sink cupboard", "Out-of-date products and samples"] },
+    { id: "hall", name: "Hall and stairs", hot: ["Shoes by the door", "Coats on the hooks", "The stairs pile", "Keys, post and bags"] },
+    { id: "desk", name: "Desk and paperwork", hot: ["Desk surface", "Post and paperwork pile", "Cables and old tech", "Stationery drawer"] },
+    { id: "spare", name: "Spare room", hot: ["Floor space", "Boxes to sort", "Wardrobe or storage"] },
+    { id: "out", name: "Car, garage and garden", hot: ["Car footwells and boot", "Garage shelves", "Garden shed or bench"] }
+  ].map(r => ({ id: r.id, name: r.name, hot: r.hot.map((t, i) => ({ id: r.id + i, t, done: false })) })),
+  rota: { 1: "kit", 2: "liv", 3: "bath", 4: "bed", 5: "hall", 6: "desk", 0: "" },
+  reset: ["Clear the kitchen worktops", "10-thing pickup: back to their homes", "Sofa and cushions reset", "Wipe one surface", "Anything on the stairs goes up"],
+  log: {}
+});
+let S = DEF(), db = null, docRef = null, ready = false, saveT = null, timer = null, tEnd = 0;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pad = n => String(n).padStart(2, "0");
+const key = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const today = () => key(new Date());
+const OUTS = [["donate", "Donate"], ["bin", "Bin"], ["recycle", "Recycle"], ["sell", "Sell"]];
+const day = (k = today()) => (S.log[k] = S.log[k] || { reset: [], mission: [], out: {} });
+const roomById = id => S.rooms.find(r => r.id === id);
+const todayRoom = () => roomById(S.rota[new Date().getDay()]);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+let sel = null;
+
+function score(k) {
+  const d = S.log[k]; if (!d) return 0;
+  const m = (d.mission || []).length > 0, r = (d.reset || []).length >= Math.min(3, S.reset.length);
+  return m && r ? 2 : (m || r || (d.reset || []).length) ? 1 : 0;
+}
+function streak() {
+  let n = 0; const d = new Date();
+  if (!score(key(d))) d.setDate(d.getDate() - 1);
+  while (score(key(d))) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+function render() {
+  const now = new Date(), tr = todayRoom();
+  $("dateLine").textContent = now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }) + (tr ? ` · today's zone: ${tr.name}` : " · rest day");
+  const all = S.rooms.flatMap(r => r.hot);
+  $("sCleared").textContent = all.filter(h => h.done).length + " / " + all.length;
+  $("sStreak").textContent = streak();
+  const ym = today().slice(0, 7);
+  $("sOut").textContent = Object.entries(S.log).filter(([k]) => k.startsWith(ym)).reduce((n, [, d]) => n + Object.values(d.out || {}).reduce((a, b) => a + b, 0), 0);
+
+  const pat = [3, 3, 2, 2, 2, 3, 3, 2, 2, 2], ws = []; let acc = 0, lastRow = 0;
+  S.rooms.forEach((r, i) => { const w = pat[i % 10]; if (acc + w > 6) acc = 0; if (!acc) lastRow = i; acc += w; ws.push(w); });
+  if (acc && acc < 6) { const extra = 6 - acc, n = S.rooms.length - lastRow; for (let i = 0; i < extra; i++) ws[lastRow + (i % n)]++; }
+  $("plan").innerHTML = S.rooms.map((r, i) => {
+    const n = r.hot.length, c = r.hot.filter(h => h.done).length, pct = n ? c / n * 100 : 0;
+    const isT = tr && tr.id === r.id, done = n && c === n;
+    return `<button class="room${isT ? " today" : ""}${done ? " done" : ""}" style="grid-column:span ${ws[i]};grid-row:span ${i < 2 ? 2 : 1}" data-room="${esc(r.id)}" type="button" aria-label="${esc(r.name)}: ${c} of ${n} hotspots cleared"><span class="fill" style="height:${pct}%"></span><b>${esc(r.name)}</b><small>${done ? "Clear ✓" : `${c} of ${n} cleared`}${isT ? " · today" : ""}</small></button>`;
+  }).join("");
+
+  const d = day();
+  if (!tr) {
+    $("mTitle").textContent = "Rest day"; $("mRoom").textContent = "";
+    $("mission").innerHTML = `<li class="note">No zone today. Do the reset if you can, and enjoy the space you've made.</li>`;
+  } else {
+    $("mTitle").textContent = "Today's 15 minutes"; $("mRoom").textContent = tr.name;
+    const doneToday = tr.hot.filter(h => (d.mission || []).includes(h.id));
+    const next = tr.hot.filter(h => !h.done).slice(0, Math.max(0, 3 - doneToday.length));
+    const items = doneToday.concat(next);
+    $("mission").innerHTML = items.length ? items.map(h => `<li class="${h.done ? "done" : ""}"><label><input type="checkbox" data-hot="${esc(h.id)}" ${h.done ? "checked" : ""}><span>${esc(h.t)}</span></label></li>`).join("")
+      : `<li><p class="note" style="margin:0 0 8px">${esc(tr.name)} is clear. Keep it that way with a quick 5-minute lap, or start a fresh round.</p><button class="btn sm" data-act="lap" type="button">Start a fresh round of ${esc(tr.name)}</button></li>`;
+  }
+
+  $("reset").innerHTML = S.reset.map((t, i) => { const on = (d.reset || []).includes(t); return `<li class="${on ? "done" : ""}"><label><input type="checkbox" data-reset="${i}" ${on ? "checked" : ""}><span>${esc(t)}</span></label></li>`; }).join("") || `<li class="note">Add reset jobs below.</li>`;
+  $("rCount").textContent = `${(d.reset || []).filter(t => S.reset.includes(t)).length} of ${S.reset.length}`;
+  $("out").innerHTML = OUTS.map(([k, l]) => `<button type="button" data-out="${k}"><b>${d.out[k] || 0}</b><span>${l}</span></button>`).join("");
+  const ot = Object.values(d.out).reduce((a, b) => a + b, 0);
+  $("oToday").innerHTML = `${ot} thing${ot === 1 ? "" : "s"}${ot ? ` · <button class="x" data-act="undoout" type="button" style="font-size:13px">undo</button>` : ""}`;
+
+  $("rooms").innerHTML = S.rooms.map(r => `<div class="rcard${sel === r.id ? " sel" : ""}" id="rc-${esc(r.id)}"><div class="card-h" style="margin:0"><h3>${esc(r.name)}</h3><button class="x" data-delroom="${esc(r.id)}" type="button" aria-label="Remove ${esc(r.name)}">✕</button></div>
+    <ul>${r.hot.map(h => `<li class="${h.done ? "done" : ""}"><input type="checkbox" data-hot="${esc(h.id)}" ${h.done ? "checked" : ""} aria-label="${esc(h.t)} cleared"><span>${esc(h.t)}</span><button class="x" data-delhot="${esc(h.id)}" type="button" aria-label="Remove">✕</button></li>`).join("")}</ul>
+    <form class="add" data-addhot="${esc(r.id)}"><input placeholder="Add a hotspot" aria-label="New hotspot in ${esc(r.name)}"><button class="btn sm" type="submit">Add</button></form></div>`).join("");
+
+  const opts = id => `<option value="">Rest day</option>` + S.rooms.map(r => `<option value="${esc(r.id)}"${r.id === id ? " selected" : ""}>${esc(r.name)}</option>`).join("");
+  $("week").innerHTML = [1, 2, 3, 4, 5, 6, 0].map(w => `<label for="wk${w}">${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][w]}</label><select id="wk${w}" data-wk="${w}">${opts(S.rota[w])}</select>`).join("");
+  const start = new Date(); start.setDate(start.getDate() - ((start.getDay() + 6) % 7) - 21);
+  let dots = ""; for (let i = 0; i < 28; i++) { const x = new Date(start); x.setDate(start.getDate() + i); const k = key(x), s = score(k); dots += `<i class="${s === 2 ? "on" : s ? "half" : ""}${k === today() ? " now" : ""}${k > today() ? " fut" : ""}" title="${x.toDateString()}"></i>`; }
+  $("dots").innerHTML = dots;
+  $("resetEdit").innerHTML = S.reset.map((t, i) => `<li style="display:flex;gap:8px;align-items:center"><span style="flex:1">${esc(t)}</span><button class="x" data-delreset="${i}" type="button" aria-label="Remove">✕</button></li>`).join("");
+}
+function save() {
+  render();
+  if (!db) { try { localStorage.setItem("declutter", JSON.stringify(S)); } catch (_) {} return; }
+  clearTimeout(saveT);
+  saveT = setTimeout(() => docRef.set(JSON.parse(JSON.stringify(S))).then(() => { $("status").textContent = "Saved."; }).catch(e => { $("status").textContent = "Couldn't save: " + (e && (e.message || e.code)); }), 500);
+}
+function findHot(id) { for (const r of S.rooms) { const h = r.hot.find(x => x.id === id); if (h) return [r, h]; } return []; }
+document.addEventListener("change", e => {
+  const t = e.target;
+  if (t.dataset.hot) { const [, h] = findHot(t.dataset.hot); if (!h) return; h.done = t.checked; const d = day(); d.mission = (d.mission || []).filter(x => x !== h.id); if (t.checked) d.mission.push(h.id); save(); }
+  else if (t.dataset.reset != null) { const job = S.reset[+t.dataset.reset], d = day(); d.reset = (d.reset || []).filter(x => x !== job); if (t.checked) d.reset.push(job); save(); }
+  else if (t.dataset.wk != null) { S.rota[t.dataset.wk] = t.value; save(); }
+});
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.room) { sel = b.dataset.room; render(); const el = $("rc-" + sel); if (el) el.scrollIntoView({ behavior: "smooth", block: "center" }); }
+  else if (b.dataset.out) { const d = day(); d.out[b.dataset.out] = (d.out[b.dataset.out] || 0) + 1; d.lastOut = b.dataset.out; save(); }
+  else if (b.dataset.act === "undoout") { const d = day(), k = d.lastOut || Object.keys(d.out).find(k => d.out[k]); if (k && d.out[k]) d.out[k]--; d.lastOut = null; save(); }
+  else if (b.dataset.act === "lap") { const r = todayRoom(); if (r) { r.hot.forEach(h => h.done = false); save(); } }
+  else if (b.dataset.delhot) { const [r, h] = findHot(b.dataset.delhot); if (r) { r.hot = r.hot.filter(x => x !== h); save(); } }
+  else if (b.dataset.delroom) { const r = roomById(b.dataset.delroom); if (r && (!r.hot.length || b.dataset.sure)) { S.rooms = S.rooms.filter(x => x !== r); Object.keys(S.rota).forEach(w => { if (S.rota[w] === r.id) S.rota[w] = ""; }); save(); } else if (r) { b.dataset.sure = "1"; b.textContent = "Remove?"; } }
+  else if (b.dataset.delreset != null) { S.reset.splice(+b.dataset.delreset, 1); save(); }
+  else if (b.id === "addRoom") { const v = $("newRoom").value.trim(); if (v) { S.rooms.push({ id: "r" + uid(), name: v.slice(0, 40), hot: [] }); $("newRoom").value = ""; save(); } }
+  else if (b.id === "addReset") { const v = $("newReset").value.trim(); if (v) { S.reset.push(v.slice(0, 80)); $("newReset").value = ""; save(); } }
+  else if (b.id === "tbtn") toggleTimer();
+});
+document.addEventListener("submit", e => {
+  const f = e.target; if (!f.dataset.addhot) return; e.preventDefault();
+  const v = f.querySelector("input").value.trim(), r = roomById(f.dataset.addhot);
+  if (v && r) { r.hot.push({ id: "h" + uid(), t: v.slice(0, 80), done: false }); sel = r.id; save(); }
+});
+function toggleTimer() {
+  if (timer) { clearInterval(timer); timer = null; $("tbtn").textContent = "Start 15 minutes"; $("clock").textContent = "15:00"; $("tbar").style.width = "0"; return; }
+  tEnd = Date.now() + 15 * 60000; $("tbtn").textContent = "Stop";
+  const tick = () => { const left = Math.max(0, tEnd - Date.now()), s = Math.ceil(left / 1000);
+    $("clock").textContent = `${Math.floor(s / 60)}:${pad(s % 60)}`; $("tbar").style.width = (100 - left / 9000) + "%";
+    if (!left) { clearInterval(timer); timer = null; $("tbtn").textContent = "Start 15 minutes"; $("tnote").textContent = "Time's up. Put the tools down: you've done today's bit."; } };
+  tick(); timer = setInterval(tick, 1000);
+}
+function merge(d) { if (d && Array.isArray(d.rooms)) S = Object.assign(DEF(), d, { log: d.log || {}, rota: d.rota || DEF().rota, reset: Array.isArray(d.reset) ? d.reset : DEF().reset }); }
+try { const l = JSON.parse(localStorage.getItem("declutter") || "null"); merge(l); } catch (_) {}
+render();
+setInterval(() => { if (!timer) render(); }, 60000);
+(async () => {
+  try {
+    const c = window.claude; if (!c || !c.use) { $("status").textContent = "Saved in this browser only."; return; }
+    const [d, u] = await Promise.all([c.use("db"), c.use("user")]);
+    if (!d || !u) { $("status").textContent = "Sign in to keep your progress across devices. For now it's saved in this browser."; return; }
+    const id = await u.id(); db = d; docRef = db.doc(`data/users/${id}/declutter`);
+    docRef.onSnapshot(snap => { if (snap.metadata && snap.metadata.hasPendingWrites) return; if (snap.exists) merge(snap.data()); ready = true; render(); $("status").textContent = "Synced to your account."; }, e => { $("status").textContent = "Couldn't load your saved progress: " + (e && (e.message || e.code)); });
+  } catch (e) { $("status").textContent = "Saved in this browser only."; }
+})();
+}
+</script>
