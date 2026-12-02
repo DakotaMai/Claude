@@ -648,13 +648,25 @@ function budgetUsed(b, entries, ym) {
 // Whether a client's "By client" dropdown is open: remembered per viewer in this browser only.
 function budOpen(name) { try { return localStorage.getItem("md-bud-" + name) === "1"; } catch (_) { return false; } }
 document.addEventListener("toggle", (e) => { const d = e.target; if (d && d.classList && d.classList.contains("budwrap")) { try { localStorage.setItem("md-bud-" + d.dataset.bud, d.open ? "1" : "0"); } catch (_) {} } }, true);
-function budgetRowHTML(b, used) {
+// A project split into monthly budgets (e.g. Nov build, Dec build, Jan handover) also gets a whole-project line:
+// every hour logged to it so far against all its budgets added up, and the paid total if a budget sets projectPaid.
+function wholeProject(b, entries) {
+  const k = pkey(b.project), fam = budgetsFor(b.client).filter(x => pkey(x.project) === k);
+  const paid = Math.max(0, ...fam.map(x => Number(x.projectPaid) || 0));
+  if (fam.length < 2 && !paid) return "";
+  const names = new Set(fam.flatMap(budgetNames));
+  const used = entries.filter(e => clientName(e.client) === clientName(b.client) && names.has(pkey(e.project))).reduce((n, e) => n + (Number(e.mins) || 0), 0);
+  const planned = fam.reduce((n, x) => n + Number(x.hours) * 60, 0), froms = fam.map(x => x.from).filter(Boolean).sort(), tos = fam.map(x => x.to).filter(Boolean).sort();
+  const span = froms.length && tos.length ? ` (${shortMonth(froms[0])}–${shortMonth(tos[tos.length - 1])})` : "";
+  return `Whole project: <b>${fmtHours(used)}</b> used of ${fmtHours(planned)} planned${span}${paid ? ` · ${fmtHours(paid * 60)} paid, ${fmtHours(Math.max(0, paid * 60 - used))} of paid time left` : ""}`;
+}
+function budgetRowHTML(b, used, entries) {
   const cap = Number(b.hours) * 60, over = used > cap;
   const per = budgetPeriod(b);
   const sub = S.pastEntries === null && canSave() ? "Counting earlier months…" : over ? `${fmtMins(used - cap)} over` : `${fmtMins(cap - used)} left`;
   return `<div class="bud-r"><b>${esc(b.project)}</b><span class="num"><strong>${fmtHours(used)}</strong> / ${fmtHours(cap)}</span>
     <div class="mbar${over ? " over" : ""}"><span style="width:${Math.min(100, (used / cap) * 100)}%"></span></div>
-    <span class="bsub${over ? " over" : ""}">${esc(sub)}${per ? " · " + esc(per) : ""}</span></div>`;
+    <span class="bsub${over ? " over" : ""}">${esc(sub)}${per ? " · " + esc(per) : ""}</span>${(() => { const w = entries ? wholeProject(b, entries) : ""; return w ? `<span class="bsub">${w}</span>` : ""; })()}</div>`;
 }
 
 function dueInfo(due) {
@@ -947,7 +959,7 @@ function renderHours() {
     const buds = budgetsFor(g.name).filter(liveNow), all = buds.length ? knownEntries() : [];
     const repBtn = hourly || buds.length ? `<div class="row"><button class="btn btn-sm" data-act="report" data-client="${esc(g.name)}" data-month="${thisMonth}" type="button">${esc(monthName)} report</button></div>` : "";
     const overN = buds.filter(b => budgetUsed(b, all) > Number(b.hours) * 60).length;
-    const budHTML = buds.length ? `<details class="budwrap" data-bud="${esc(g.name)}"${budOpen(g.name) ? " open" : ""}><summary>By client · ${buds.length} budget${buds.length === 1 ? "" : "s"}${overN ? `<span class="tag crit">${overN} over</span>` : ""}</summary><div class="bud">${buds.map(b => budgetRowHTML(b, budgetUsed(b, all))).join("")}${repBtn}</div></details>` : "";
+    const budHTML = buds.length ? `<details class="budwrap" data-bud="${esc(g.name)}"${budOpen(g.name) ? " open" : ""}><summary>By client · ${buds.length} budget${buds.length === 1 ? "" : "s"}${overN ? `<span class="tag crit">${overN} over</span>` : ""}</summary><div class="bud">${buds.map(b => budgetRowHTML(b, budgetUsed(b, all), all)).join("")}${repBtn}</div></details>` : "";
     return `<div class="meter" style="--lane:${laneColor(g.color)}"><div class="meter-h"><b>${esc(g.name)}</b><span class="num"><strong>${fmtHours(m)}</strong>${cap ? ` / ${fmtHours(cap)}` : ""}</span></div>
       <div class="mbar${cap && m > cap ? " over" : ""}"><span style="width:${cap ? pct : (m ? 100 : 0)}%;${cap ? "" : "opacity:.4"}"></span></div>
       <div class="sub">${sub}</div>${budHTML || repBtn}</div>`;
@@ -961,6 +973,7 @@ function renderHours() {
     return `<div class="meter" style="--lane:${laneColor(g.color)}"><div class="meter-h"><b>${esc(g.name)}</b><span class="num"><strong>${fmtHours(used)}</strong> / ${fmtHours(cap)}</span></div>
       <div class="mbar${over ? " over" : ""}"><span style="width:${Math.min(100, (used / cap) * 100)}%"></span></div>
       <div class="sub">${esc(b.project)}${per ? " · " + esc(per) : ""} · ${esc(sub)}</div>
+      ${(() => { const w = wholeProject(b, pall); return w ? `<div class="sub">${w}</div>` : ""; })()}
       <div class="row"><button class="btn btn-sm" data-act="report" data-client="${esc(g.name)}" data-month="${thisMonth}" type="button">${esc(monthName)} report</button></div></div>`;
   }).join("")).join("");
   const retNames = new Set([...retainers, ...projs].map(g => g.name));
