@@ -875,7 +875,10 @@ function commitment(ym) {
   const c = cfg(), parts = [];
   (c.groups || []).forEach(g => {
     const hourly = g.billing === "hourly", buds = budgetsFor(g.name).filter(b => (!b.from || b.from <= ym) && (!b.to || b.to >= ym));
-    if ((g.kind || "retainer") === "retainer" && !hourly && capHours(g, ym)) parts.push([g.name, capHours(g, ym)]);
+    // expectByMonth: what a capped retainer is realistically expected to use that month (e.g. a 9.5h max that will
+    // need about 4h). Capacity planning uses it; the retainer meter still shows the cap.
+    const exp = g.expectByMonth && g.expectByMonth[ym] != null ? Number(g.expectByMonth[ym]) : null;
+    if ((g.kind || "retainer") === "retainer" && !hourly && capHours(g, ym)) parts.push([g.name, exp != null ? Math.min(exp, capHours(g, ym)) : capHours(g, ym)]);
     else if (buds.length) parts.push([g.name, buds.reduce((n, b) => n + Number(b.hours) / monthsIn(b), 0)]);
   });
   const d = new Date(mStart(ym) + "T12:00:00"), end = mStart(nextMonth(ym)); let days = 0;
