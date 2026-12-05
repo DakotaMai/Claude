@@ -1390,7 +1390,7 @@ async function loadTraining() {
     const events = timed.filter(ev => isTrainingEvent(ev) && !/Free training slot|^Training slot,/.test(String(ev.description || ""))).map(ev => {
       const s = new Date(ev.start.dateTime), e = new Date(ev.end.dateTime);
       const desc = plainText(ev.description).replace(/\s*Planned by Training Desk[\s\S]*$/, "").trim();
-      return { title: ev.summary || "Training", time: `${hm(s)}–${hm(e)}`, desc, planned: String(ev.description || "").includes(TD_MARK) };
+      return { title: ev.summary || "Training", time: `${hm(s)}–${hm(e)}`, startMs: s.getTime(), desc, planned: String(ev.description || "").includes(TD_MARK) };
     });
     S.train = { date, events };
     const meetings = timed.filter(ev => !isTrainingEvent(ev) && !isDeclined(ev) && !isFreeEv(ev) && !MEET_IGNORE.some(k => String(ev.summary || "").toLowerCase().includes(k))).map(ev => {
@@ -1405,10 +1405,20 @@ async function loadTraining() {
   } catch (e) { const err = calErrText(e); S.train = { date, events: [], err }; S.day = { date, meetings: [], allDay: [], err }; }
   renderToday();
 }
-// Only time inside the working block (default 12:00-17:30) comes off the hours for tasks: calls in the 08:00 planning
-// hour or a morning slot don't. Personal appointments never count.
+// Only time inside the working block comes off the hours for tasks: calls in the 08:00 planning hour or a training
+// slot don't. Personal appointments never count. Two day shapes (Viki, 5 Dec 2026), both 5.5 h:
+// train in the morning, work 12:00-17:30 (the default); or work 09:00-14:30 and train later (about 15:00-16:00).
+// A late day is one with a training event on the calendar starting at 14:00 or later.
+function lateDay() {
+  const tr = S.train && S.train.date === todayKey ? S.train.events : [];
+  return tr.some(e => e.startMs && new Date(e.startMs).getHours() >= 14);
+}
+function workHours() {
+  const c = cfg();
+  return lateDay() ? [c.lateStart || "09:00", c.lateEnd || "14:30"] : [c.workStart || "12:00", c.workEnd || "17:30"];
+}
 function workWindow() {
-  const c = cfg(), d = new Date(), [a1, a2] = String(c.workStart || "12:00").split(":").map(Number), [b1, b2] = String(c.workEnd || "17:30").split(":").map(Number);
+  const d = new Date(), [ws, we] = workHours(), [a1, a2] = ws.split(":").map(Number), [b1, b2] = we.split(":").map(Number);
   const s = new Date(d); s.setHours(a1 || 0, a2 || 0, 0, 0); const e = new Date(d); e.setHours(b1 || 0, b2 || 0, 0, 0);
   return [s.getTime(), e.getTime()];
 }
@@ -2274,7 +2284,7 @@ function openSettings(groupsOverride, habitOverride, budgetsOverride) {
     <h3>Work</h3>
     <div class="field"><label for="s-people">People you pass work to</label><input id="s-people" value="${esc((c.people || []).join(", "))}"><span class="hint">Comma-separated first names.</span></div>
     <div class="field"><label for="s-notes">Notes for Claude</label><textarea id="s-notes" placeholder="e.g. Calls with Jess are Leighton work">${esc(c.notes || "")}</textarea><span class="hint">The morning sweep and day check read these when deciding which client something belongs to.</span></div>
-    <div class="field"><label for="s-hours">Working hours per day</label><input id="s-hours" type="number" min="1" max="14" step="0.5" value="${esc(c.hoursAvailable)}"><span class="hint">Calls inside your work block (${esc(c.workStart || "12:00")}–${esc(c.workEnd || "17:30")}) come out of this, and what's left is your time for tasks. Personal appointments and anything outside the block don't.</span></div>
+    <div class="field"><label for="s-hours">Working hours per day</label><input id="s-hours" type="number" min="1" max="14" step="0.5" value="${esc(c.hoursAvailable)}"><span class="hint">Calls inside your work block (${esc(c.workStart || "12:00")}–${esc(c.workEnd || "17:30")}, or ${esc(c.lateStart || "09:00")}–${esc(c.lateEnd || "14:30")} on days you train in the afternoon) come out of this, and what's left is your time for tasks. Personal appointments and anything outside the block don't.</span></div>
     <div class="field"><label for="s-gmail">Which emails to sweep</label><input id="s-gmail" value="${esc(c.gmailQuery)}"><span class="hint">Gmail search for new mail since the last sweep. The date is added for you.${(c.actionLabels || []).length ? ` Everything in ${(c.actionLabels || []).map(l => esc(l.name)).join(" and ")} is also checked every time, however old.` : ""}</span></div>
     <h3>Backup</h3>
     <div class="row"><button class="btn btn-sm" data-act="exporttasks" type="button">Export tasks (CSV)</button><button class="btn btn-sm" data-act="export" data-month="${thisMonth}" type="button">Export ${esc(monthName)} time (CSV)</button></div>
