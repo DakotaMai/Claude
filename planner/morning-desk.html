@@ -106,6 +106,23 @@ h1{font-family:var(--f-display);font-weight:700;font-size:clamp(26px,3.4vw,38px)
 .pane-today{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
 .daycard.life2{border-top:4px solid var(--ok)}
 .daycard.tidy{border-top:4px solid var(--sun)}
+.skin{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:10px;padding:10px}
+.skin h3{margin:0;font-size:15px}
+.skin .am{display:flex;gap:10px;align-items:flex-start}
+.skin .am input{width:18px;height:18px;margin-top:2px;accent-color:var(--ok);flex:none}
+.skin .am.done .lbl{text-decoration:line-through;color:var(--muted)}
+.skin .seg{display:flex;gap:6px;flex-wrap:wrap}
+.skin .seg button{flex:1 1 80px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:5px 6px;font-size:12.5px}
+.skin .seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.skin .adv{background:var(--sunk);border-radius:8px;padding:8px 10px;font-size:13px}
+.skin .adv b{display:block}
+.skin .mp{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.skin .mp.top{border-color:var(--ok)}
+.skin .logged{background:var(--ok-bg);border-radius:8px;padding:8px 10px;font-size:13px}
+.shelfrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;padding:4px 0;font-size:13px}
+.shelfrow.out .nm{text-decoration:line-through;color:var(--muted)}
+.shelfrow .step{display:inline-flex;gap:4px;align-items:center}
+.shelfrow .step button{width:26px;height:26px;border:1px solid var(--line);background:var(--surface);border-radius:6px}
 .dslot{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;align-items:start;border:1px solid var(--line);border-radius:8px;padding:8px 9px}
 .dslot.done{background:var(--ok-bg);border-color:transparent}
 .dslot input{width:18px;height:18px;margin-top:2px;accent-color:var(--ok);grid-row:span 2}
@@ -510,6 +527,8 @@ const P = {
   timer: () => `data/users/${S.uid}/timer`,
   habits: () => `data/users/${S.uid}/habits`,
   declutter: () => `data/users/${S.uid}/declutter`,
+  skinMasks: () => `data/users/${S.uid}/skin/masks`,
+  skinLog: () => `data/users/${S.uid}/skin/log`,
   tasks: () => `data/users/${S.uid}/tasks/items`,
   entries: () => `data/users/${S.uid}/time/entries`,
   inbox: () => `data/users/${S.uid}/inbox/items`,
@@ -1431,9 +1450,8 @@ function renderDaySide() {
   const ph = $("personal"); if (!ph) return;
   const life = S.lifeToday || [];
   const lifeOpen = life.filter(t => t.status !== "done").length;
-  const habits = cfg().habits || [];
-  ph.innerHTML = `<div class="dch"><h2>Home &amp; routine</h2>${life.length ? `<span class="eyebrow">${lifeOpen} personal to do</span>` : ""}</div>` +
-    (habits.length || life.length ? habitBoxHTML(habits, life) : `<div class="none">No habits or personal tasks today. Add habits in Settings, or a task with the client set to Personal.</div>`);
+  ph.innerHTML = `<div class="dch"><h2>Home &amp; routine</h2>${life.length ? `<span class="eyebrow">${lifeOpen} personal to do</span>` : ""}</div>` + skinHTML() +
+    (life.length ? `<div class="life-h" style="margin-top:4px"><h3 style="font-size:15px">Personal</h3></div><ul class="pl">${life.map(t => `<li class="${t.status === "done" ? "done" : ""}"><label><input type="checkbox" id="pl-${esc(t.id)}" data-act="toggle" data-id="${esc(t.id)}" ${t.status === "done" ? "checked" : ""}><span>${esc(t.title)}</span></label></li>`).join("")}</ul>` : "");
   renderDeclutter();
 }
 function meetingById(id) { return S.day && S.day.meetings.find(x => x.id === id); }
@@ -1441,6 +1459,118 @@ function meetingById(id) { return S.day && S.day.meetings.find(x => x.id === id)
 function readMeetForm() {
   return { title: $("m-title").value, client: $("m-client").value, project: $("m-proj").value, date: $("m-date").value || todayKey, start: $("m-start").value, mins: Number($("m-dur").value) || 30, note: $("m-note").value, calEventId: $("meetForm").dataset.cal || null };
 }
+
+/* ---------- skincare (moved from Skin Diary) ---------- */
+// Morning routine tick, then tonight: tretinoin and off nights alternate (worked out from yesterday's entry); on off
+// nights it suggests a mask from the shelf by how the skin feels, favouring use-by dates and least-recently-used.
+// Data: data/users/<id>/skin/masks/<maskId> {name, group, count, calmOnly, wear, note, useBy}
+//       data/users/<id>/skin/log/<YYYY-MM-DD> {date, am, tret, skin, maskId, maskName, maskGroup, note, ts}
+S.skinMasks = []; S.skinLogs = []; S.skinLoaded = false;
+const SK_UI = { skin: null, tret: null, editing: false, busy: false };
+const SK_GROUPS = [["sore", "Sore, red or flaky", "Fragrance-free and calming. Safe on any off night."], ["dryness", "Dry or tight", "Barrier repair and hydration."], ["dullness", "Dullness and texture", "Niacinamide and glow."], ["ageing", "Fine lines", "Peptides and adenosine."], ["extra", "Use up", "Fine on calm nights."], ["eyes", "Eye patches", "Add these on an off night."], ["later", "Not yet", "Once you've had about 6 settled weeks on every-other-night tretinoin."]];
+const SK_LABEL = Object.fromEntries(SK_GROUPS.map(g => [g[0], g[1]]));
+const SK_SKIN = { good: "Good", dry: "Dry or tight", sore: "Sore or red" };
+const skDays = (k) => Math.round((new Date(k + "T12:00:00") - new Date(todayKey + "T12:00:00")) / DAY);
+const skLog = (k) => S.skinLogs.find(l => l.date === k);
+const skNight = (l) => !!l && (l.tret === true || l.tret === false);
+function skAutoTret() { const y = new Date(todayKey + "T12:00:00"); y.setDate(y.getDate() - 1); const l = skLog(ymd(y)); return skNight(l) ? !l.tret : null; }
+function skPick(groups, allowCalm) {
+  const byMask = {}, byGroup = {};
+  S.skinLogs.forEach(l => { if (l.maskId && !(l.maskId in byMask)) byMask[l.maskId] = l.date; if (l.maskGroup && !(l.maskGroup in byGroup)) byGroup[l.maskGroup] = l.date; });
+  const soon = m => (m.useBy && skDays(m.useBy) <= 21) ? skDays(m.useBy) : 9999;
+  return S.skinMasks.filter(m => groups.includes(m.group) && (m.count || 0) > 0 && (allowCalm || !m.calmOnly))
+    .sort((a, b) => soon(a) - soon(b) || (byGroup[a.group] || "0").localeCompare(byGroup[b.group] || "0") || (byMask[a.id] || "0").localeCompare(byMask[b.id] || "0") || groups.indexOf(a.group) - groups.indexOf(b.group) || a.name.localeCompare(b.name)).slice(0, 3);
+}
+function skAdvice(skin, tret) {
+  if (tret && skin === "sore") return { t: "Skip tretinoin tonight", x: "Your skin needs a rest. Use a soothing mask and go back to tretinoin tomorrow if it's calmer.", picks: skPick(["sore"], false), skip: true };
+  if (tret && skin === "dry") return { t: "Tretinoin night, no mask", x: "Sandwich it: thin CeraVe, pea-size Renew and Me, more CeraVe. If you're properly flaking, skip it and use a dry-skin mask instead.", picks: [] };
+  if (tret) return { t: "Tretinoin night, no mask", x: "Cleanse, pat dry, wait about 20 minutes. Pea-size Renew and Me, away from the corners of your nose, mouth and eyes, then CeraVe.", picks: [] };
+  if (skin === "sore") return { t: "Soothing night", x: "A fragrance-free calming mask for 15–20 minutes, sealed with CeraVe.", picks: skPick(["sore"], false) };
+  if (skin === "dry") return { t: "Hydration night", x: "Barrier repair, sealed in with CeraVe.", picks: skPick(["dryness", "sore"], false) };
+  return { t: "Treat night", x: "Your skin's calm, so anything on the shelf is fine. Least recently used first, anything near its use-by date ahead of that.", picks: skPick(["dullness", "ageing", "dryness", "extra"], true), eyes: true };
+}
+function skinHTML() {
+  if (!canSave()) return "";
+  const l = skLog(todayKey) || {}, am = !!l.am;
+  let h = `<div class="skin"><div class="row" style="justify-content:space-between"><h3>Skincare</h3><button class="lane-sel" data-act="skinshelf" type="button">Mask shelf and diary</button></div>
+    <div class="am${am ? " done" : ""}"><input type="checkbox" id="skin-am" data-act="skinam" ${am ? "checked" : ""}><label for="skin-am" class="lbl"><b>Morning</b> <span class="ctx">CeraVe cleanser · Yepoda Glow Fix stick · CeraVe SPF 50</span></label></div>`;
+  if (skNight(l) && !SK_UI.editing) {
+    h += `<div class="logged"><b>Tonight logged:</b> ${l.tret ? "tretinoin night" : "off night"}${l.maskName ? ` · ${esc(l.maskName)}` : l.tret ? "" : " · no mask"}${l.skin ? ` · skin ${esc(SK_SKIN[l.skin] || "").toLowerCase()}` : ""} <button class="lane-sel" data-act="skinundo" type="button">change</button></div>`;
+    return h + `</div>`;
+  }
+  if (SK_UI.tret === null) SK_UI.tret = skAutoTret();
+  const auto = skAutoTret();
+  h += `<div><div class="ctx" style="margin-bottom:4px">Tonight ${auto === null ? "(nothing logged last night, so pick one)" : `(last night was ${auto ? "an off night" : "a tretinoin night"})`}</div>
+    <div class="seg"><button type="button" data-act="skintret" data-id="1" aria-pressed="${SK_UI.tret === true}">Tretinoin night</button><button type="button" data-act="skintret" data-id="0" aria-pressed="${SK_UI.tret === false}">Off night (mask)</button></div></div>`;
+  if (SK_UI.tret === null) return h + `</div>`;
+  h += `<div><div class="ctx" style="margin-bottom:4px">How does your skin feel?</div><div class="seg">${Object.entries(SK_SKIN).map(([k, n]) => `<button type="button" data-act="skinfeel" data-id="${k}" aria-pressed="${SK_UI.skin === k}">${n}</button>`).join("")}</div></div>`;
+  if (!SK_UI.skin) return h + `</div>`;
+  const r = skAdvice(SK_UI.skin, SK_UI.tret);
+  h += `<div class="adv"><b>${esc(r.t)}</b>${esc(r.x)}</div>`;
+  h += r.picks.map((m, i) => `<div class="mp${i ? "" : " top"}"><div><div class="ctx">${i ? "Or" : "Tonight's pick"}</div><b>${esc(m.name)}</b> <span class="ctx">${esc(SK_LABEL[m.group] || "")}${m.wear ? " · " + esc(m.wear) : ""} · ${m.count} left${m.useBy && skDays(m.useBy) <= 30 ? ` · use by ${esc(new Date(m.useBy + "T12:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short" }))}` : ""}</span></div><button class="btn btn-sm${i ? "" : " btn-ink"}" data-act="skinuse" data-id="${esc(m.id)}" data-skip="${r.skip ? 1 : ""}" type="button" ${SK_UI.busy ? "disabled" : ""}>Used this</button></div>`).join("");
+  if (r.eyes) { const eye = S.skinMasks.find(m => m.group === "eyes" && (m.count || 0) > 0); if (eye) h += `<div class="ctx">Add eye patches if you like: ${esc(eye.name)}${eye.wear ? ` (${esc(eye.wear)})` : ""}.</div>`; }
+  if (!r.picks.length && (!SK_UI.tret || r.skip)) h += `<div class="ctx">Nothing left on the shelf for this. Top up the counts in the mask shelf.</div>`;
+  h += `<div class="row"><button class="btn btn-sm" data-act="skinuse" data-id="" data-skip="${r.skip ? 1 : ""}" type="button" ${SK_UI.busy ? "disabled" : ""}>${SK_UI.tret && !r.skip ? "Log tretinoin night" : "Log without a mask"}</button>${SK_UI.editing ? `<button class="btn btn-sm btn-ghost" data-act="skincancel" type="button">Cancel</button>` : ""}</div>`;
+  return h + `</div>`;
+}
+async function skLogNight(maskId, skip) {
+  if (!canSave() || SK_UI.busy) return;
+  SK_UI.busy = true; renderDaySide();
+  const m = S.skinMasks.find(x => x.id === maskId), prev = skLog(todayKey) || {};
+  const entry = { date: todayKey, am: !!prev.am, skin: SK_UI.skin, tret: skip ? false : !!SK_UI.tret, maskId: m ? m.id : null, maskName: m ? m.name : null, maskGroup: m ? m.group : null, note: "", ts: Date.now() };
+  try {
+    await db.doc(`${P.skinLog()}/${todayKey}`).set(entry);
+    if (m && (m.count || 0) > 0) await db.doc(`${P.skinMasks()}/${m.id}`).update({ count: m.count - 1 });
+    SK_UI.editing = false;
+  } catch (e) { fail("save tonight's skincare")(e); }
+  SK_UI.busy = false; renderDaySide();
+}
+async function skUndo() {
+  const l = skLog(todayKey); if (!canSave() || !l || SK_UI.busy) return;
+  SK_UI.busy = true;
+  try {
+    await db.doc(`${P.skinLog()}/${todayKey}`).set({ date: todayKey, am: !!l.am });
+    const m = S.skinMasks.find(x => x.id === l.maskId); if (m) await db.doc(`${P.skinMasks()}/${m.id}`).update({ count: (m.count || 0) + 1 });
+    SK_UI.skin = l.skin || null; SK_UI.tret = l.tret; SK_UI.editing = true;
+  } catch (e) { fail("change tonight's entry")(e); }
+  SK_UI.busy = false; renderDaySide();
+}
+function openSkinDrawer(keep) {
+  const box = document.querySelector(".drawer-in"), top = keep && box ? box.scrollTop : 0;
+  const recent = S.skinLogs.filter(l => skDays(l.date) > -14 && (skNight(l) || l.am));
+  const shelf = SK_GROUPS.map(([g, label, desc]) => {
+    const items = S.skinMasks.filter(m => m.group === g).sort((a, b) => a.name.localeCompare(b.name)); if (!items.length) return "";
+    return `<div class="droom"><div class="row" style="justify-content:space-between"><b>${esc(label)}</b><span class="ctx">${items.reduce((n, m) => n + (m.count || 0), 0)} left</span></div><div class="ctx">${esc(desc)}</div>
+      ${items.map(m => `<div class="shelfrow${(m.count || 0) === 0 ? " out" : ""}"><div><span class="nm">${esc(m.name)}</span><div class="ctx">${[m.useBy ? (skDays(m.useBy) < 0 ? "past use-by" : `use by ${new Date(m.useBy + "T12:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short" })}`) : "", m.calmOnly ? "calm skin only" : "", m.wear || "", m.note || ""].filter(Boolean).map(esc).join(" · ")}</div></div>
+        <span class="step"><button type="button" data-act="skincount" data-id="${esc(m.id)}" data-i="-1" aria-label="One fewer ${esc(m.name)}" ${(m.count || 0) === 0 ? "disabled" : ""}>−</button><b class="num">${m.count || 0}</b><button type="button" data-act="skincount" data-id="${esc(m.id)}" data-i="1" aria-label="One more ${esc(m.name)}">+</button></span></div>`).join("")}</div>`;
+  }).join("");
+  $("drawerHost").innerHTML = `<div class="drawer" data-act="drawerbg"><div class="drawer-in" role="dialog" aria-label="Skincare" data-skin-drawer="1">
+    <div class="row" style="justify-content:space-between"><h2>Skincare</h2><button class="btn btn-ghost" data-act="closedrawer" type="button">Close</button></div>
+    <div class="three"><div class="droom"><b>Every morning</b><div class="ctx">CeraVe cleanser, Yepoda Glow Fix stick, CeraVe SPF 50</div></div><div class="droom"><b>Tretinoin night</b><div class="ctx">Cleanse, pat dry, wait 20 min. Pea-size Renew and Me. CeraVe moisturiser. No mask.</div></div><div class="droom"><b>Off night</b><div class="ctx">Cleanse, tonight's mask, CeraVe moisturiser on top.</div></div></div>
+    <h3>Last two weeks</h3>
+    ${recent.length ? `<ul class="entries">${recent.map(l => `<li><span>${esc(new Date(l.date + "T12:00:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }))}</span><span class="ctx" style="text-align:right">${[l.am ? "morning ✓" : "", skNight(l) ? (l.tret ? "tretinoin" : "off night") : "", l.maskName || "", l.skin ? (SK_SKIN[l.skin] || "") : "", l.note || ""].filter(Boolean).map(esc).join(" · ")}</span></li>`).join("")}</ul>` : `<div class="ctx">No entries yet.</div>`}
+    <h3>Mask shelf</h3><div class="ctx">Counts go down when you log a mask. Use + and − if a count is wrong.</div>
+    ${shelf || `<div class="ctx">Your shelf is empty.</div>`}
+  </div></div>`;
+  if (top) { const b = document.querySelector(".drawer-in"); if (b) b.scrollTop = top; }
+}
+function skinAct(act, el) {
+  switch (act) {
+    case "skinshelf": openSkinDrawer(); return true;
+    case "skintret": SK_UI.tret = el.dataset.id === "1"; renderDaySide(); return true;
+    case "skinfeel": SK_UI.skin = el.dataset.id; renderDaySide(); return true;
+    case "skinuse": skLogNight(el.dataset.id, !!el.dataset.skip); return true;
+    case "skinundo": skUndo(); return true;
+    case "skincancel": SK_UI.editing = false; renderDaySide(); return true;
+    case "skincount": { const m = S.skinMasks.find(x => x.id === el.dataset.id); if (m && canSave()) { const n = Math.max(0, (m.count || 0) + Number(el.dataset.i)); db.doc(`${P.skinMasks()}/${m.id}`).update({ count: n }).catch(fail("update the mask count")); } return true; }
+  }
+  return false;
+}
+document.addEventListener("change", (ev) => {
+  const el = ev.target; if (el.dataset.act !== "skinam" || !canSave()) return;
+  const l = Object.assign({}, skLog(todayKey) || {}); delete l.id;
+  db.doc(`${P.skinLog()}/${todayKey}`).set(Object.assign(l, { date: todayKey, am: el.checked })).catch(fail("save your morning skincare"));
+});
 
 /* ---------- declutter: three 10-minute home jobs a day ---------- */
 // Two declutter jobs from different rooms plus one clean-or-reset job, picked each day from a library of ~10-minute
@@ -2180,6 +2310,7 @@ document.addEventListener("click", async (ev) => {
   const act = el.dataset.act, id = el.dataset.id, i = Number(el.dataset.i);
   if (act === "drawerbg" && ev.target !== el) return;
   if (act.startsWith("decl") && declAct(act, el)) return;
+  if (act.startsWith("skin") && skinAct(act, el)) return;
   switch (act) {
     case "add": addMany([id]); break;
     case "amove": moveTask(id, el.dataset.from, el.dataset.to); break;
@@ -2537,6 +2668,8 @@ renderAll();
     watch("open", tasks.where("status", "==", "open"));
     watch("suggested", tasks.where("status", "==", "suggested"));
     db.doc(P.timer()).onSnapshot(snap => { const d = snap.exists ? snap.data() : null; S.timer = d && d.taskId ? d : null; renderAll(); }, () => {});
+    db.collection(P.skinMasks()).onSnapshot(snap => { S.skinMasks = snap.docs.map(x => Object.assign({ id: x.id }, x.data())); S.skinLoaded = true; renderDaySide(); if (document.querySelector("[data-skin-drawer]")) openSkinDrawer(true); }, () => {});
+    db.collection(P.skinLog()).orderBy("date", "desc").limit(60).onSnapshot(snap => { S.skinLogs = snap.docs.map(x => Object.assign({ id: x.id }, x.data())); renderDaySide(); if (document.querySelector("[data-skin-drawer]")) openSkinDrawer(true); }, () => {});
     let declFirst = true;
     db.doc(P.declutter()).onSnapshot(snap => {
       if (snap.metadata && snap.metadata.hasPendingWrites) return;
