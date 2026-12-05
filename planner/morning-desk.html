@@ -297,7 +297,6 @@ h1{font-family:var(--f-display);font-weight:700;font-size:clamp(26px,3.4vw,38px)
 @media (max-width:720px){.lrow{grid-template-columns:minmax(0,1fr) 70px auto}.lrow .daypick{grid-column:1/-1;order:5}}
 .today-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid var(--line);padding-top:12px}
 .train-s{display:flex;flex-direction:column;gap:4px;min-width:0}
-.whoopq{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:8px;margin-top:2px}
 .train-s b{overflow-wrap:anywhere}
 .train details summary{cursor:pointer;font-size:12px;color:var(--muted)}
 .train .rx{font-size:12.5px;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px}
@@ -381,7 +380,6 @@ table.log tr.total td{font-weight:600;border-top:2px solid var(--ink)}
       <h1 id="hello">Build today's list</h1>
     </div>
     <div class="top-actions">
-      <button class="btn btn-ghost" id="fsBtn" type="button" hidden>Full screen</button>
       <button class="btn btn-ghost" id="settingsBtn" type="button">Settings</button>
       <button class="btn" id="meetBtn" type="button">Log a meeting</button>
       <button class="btn" id="newBtn" type="button">New task</button>
@@ -1115,13 +1113,11 @@ function renderToday() {
     ${aheadHTML()}`;
   $("todayfoot").innerHTML = `
     <div class="today-foot">
-      <button class="btn btn-sm" data-act="meeting" type="button">Log a meeting or call</button>
       <button class="btn btn-sm${checkDue() ? " btn-sun" : ""}" data-act="check" type="button" ${chk.status === "busy" ? "disabled" : ""}>${chk.status === "busy" ? esc(chk.msg || "Checking…") : checkDue() ? "Time to check your day" : "Check my day with Littlebird"}</button>
       <label class="ctx row" style="gap:4px">for <input type="date" id="checkDate" value="${esc(S.checkDate && S.checkDate <= todayKey ? S.checkDate : todayKey)}" max="${todayKey}" aria-label="Day to check" style="border:1px solid var(--line);border-radius:6px;padding:2px 4px;background:var(--surface);font-size:12px"></label>
       <button class="btn btn-sm btn-ghost" data-act="completed" type="button">Completed${S.sets.done.length ? ` (${S.sets.done.filter(t => (t.doneDate || "") >= ymd(new Date(Date.now() - 6 * DAY))).length} this week)` : ""}</button>
       ${tasks.some(t => t.status === "done") ? `<button class="btn btn-sm btn-ghost" data-act="cleardone" type="button">Clear finished</button>` : ""}
       ${chk.status === "err" ? `<div class="ctx" style="color:var(--crit);flex-basis:100%">${esc(chk.msg)}</div>` : ""}
-      <div class="ctx" style="flex-basis:100%">The day check looks at what Littlebird saw you work on, then suggests what to tick off and what time to log. Pick an earlier date to fill in a day you missed.</div>
     </div>`;
   $("tabToday").textContent = S.plan.ids.length ? `Today (${tasks.filter(t => t.status !== "done").length})` : "Today";
   renderDaySide();
@@ -1431,7 +1427,6 @@ function renderDaySide() {
   else if (tr.err) h += `<div class="ctx" style="color:var(--crit)">${esc(tr.err)} <button class="btn btn-sm" data-act="calretry" type="button">Try again</button></div>`;
   else if (!tr.events.length) h += `<div class="none">No training planned today.</div>`;
   else h += tr.events.map(ev => `<div class="train-s"><div><b>${esc(ev.title)}</b> <span class="tag">${esc(ev.time)}</span></div>${ev.desc ? `<details open><summary>Session details</summary><div class="rx">${esc(ev.desc)}</div></details>` : ev.planned ? "" : `<span class="ctx">Not planned in Training Desk yet.</span>`}</div>`).join("");
-  h += `<div class="whoopq"><span class="ctx">Whoop morning report</span><button class="chip" data-act="copyWhoop" type="button">Copy prompt</button><a class="ext" href="${TRAINING_DESK_URL}" target="_blank" rel="noopener">Paste it in Training Desk ↗</a></div>`;
   th.innerHTML = h;
   const ph = $("personal"); if (!ph) return;
   const life = S.lifeToday || [];
@@ -2342,18 +2337,6 @@ $("sweepBtn").addEventListener("click", runSweep);
 $("newBtn").addEventListener("click", () => openTask(null));
 $("meetBtn").addEventListener("click", () => openMeeting());
 $("settingsBtn").addEventListener("click", () => openSettings());
-(function () {
-  const b = $("fsBtn");
-  const can = document.fullscreenEnabled && document.documentElement.requestFullscreen;
-  if (!can) return;
-  b.hidden = false;
-  const sync = () => { b.textContent = document.fullscreenElement ? "Exit full screen" : "Full screen"; };
-  b.addEventListener("click", () => {
-    const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
-    if (p && p.catch) p.catch(() => { b.hidden = true; toast("Full screen isn't available here. Use your browser's full screen instead."); });
-  });
-  document.addEventListener("fullscreenchange", sync);
-})();
 $("tabAll").addEventListener("click", () => setTab("all"));
 $("tabToday").addEventListener("click", () => setTab("today"));
 
