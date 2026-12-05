@@ -1450,7 +1450,7 @@ function renderDaySide() {
   const ph = $("personal"); if (!ph) return;
   const life = S.lifeToday || [];
   const lifeOpen = life.filter(t => t.status !== "done").length;
-  ph.innerHTML = `<div class="dch"><h2>Home &amp; routine</h2>${life.length ? `<span class="eyebrow">${lifeOpen} personal to do</span>` : ""}</div>` + skinHTML() +
+  ph.innerHTML = `<div class="dch"><h2>Skincare</h2>${life.length ? `<span class="eyebrow">${lifeOpen} personal to do</span>` : ""}</div>` + skinHTML() +
     (life.length ? `<div class="life-h" style="margin-top:4px"><h3 style="font-size:15px">Personal</h3></div><ul class="pl">${life.map(t => `<li class="${t.status === "done" ? "done" : ""}"><label><input type="checkbox" id="pl-${esc(t.id)}" data-act="toggle" data-id="${esc(t.id)}" ${t.status === "done" ? "checked" : ""}><span>${esc(t.title)}</span></label></li>`).join("")}</ul>` : "");
   renderDeclutter();
 }
@@ -1492,7 +1492,7 @@ function skAdvice(skin, tret) {
 function skinHTML() {
   if (!canSave()) return "";
   const l = skLog(todayKey) || {}, am = !!l.am;
-  let h = `<div class="skin"><div class="row" style="justify-content:space-between"><h3>Skincare</h3><button class="lane-sel" data-act="skinshelf" type="button">Mask shelf and diary</button></div>
+  let h = `<div class="skin"><div class="row" style="justify-content:flex-end"><button class="lane-sel" data-act="skinshelf" type="button">Mask shelf and diary</button></div>
     <div class="am${am ? " done" : ""}"><input type="checkbox" id="skin-am" data-act="skinam" ${am ? "checked" : ""}><label for="skin-am" class="lbl"><b>Morning</b> <span class="ctx">CeraVe cleanser · Yepoda Glow Fix stick · CeraVe SPF 50</span></label></div>`;
   if (skNight(l) && !SK_UI.editing) {
     h += `<div class="logged"><b>Tonight logged:</b> ${l.tret ? "tretinoin night" : "off night"}${l.maskName ? ` · ${esc(l.maskName)}` : l.tret ? "" : " · no mask"}${l.skin ? ` · skin ${esc(SK_SKIN[l.skin] || "").toLowerCase()}` : ""} <button class="lane-sel" data-act="skinundo" type="button">change</button></div>`;
