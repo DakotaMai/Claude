@@ -557,7 +557,7 @@ i.nk{width:7px;height:7px;background:var(--ink);transform:rotate(45deg)}
   <div class="tabs" role="tablist" aria-label="View">
     <button role="tab" id="tabPlan" type="button" aria-selected="true" aria-controls="planView">Plan</button>
     <button role="tab" id="tabBody" type="button" aria-selected="false" aria-controls="bodyView">Body</button>
-    <button role="tab" id="tabCheck" type="button" aria-selected="false" aria-controls="checkinView">Check-in</button>
+    <button role="tab" id="tabCheck" type="button" aria-selected="false" aria-controls="checkinView" hidden>Check-in</button>
     <button role="tab" id="tabFuel" type="button" aria-selected="false" aria-controls="fuelView">Fuel</button>
     <button role="tab" id="tabRaces" type="button" aria-selected="false" aria-controls="racesView">Races</button>
   </div>
@@ -2059,6 +2059,14 @@ const fuelTargets = () => Object.assign({ train: { k: 2300, p: 140, c: 320 }, re
 function sessionsOnDate(d){ const out = []; (S.weeks || []).forEach(w => sessionsOn(w, d).forEach(s => { if (s.intensity !== "rest") out.push(s); })); return out; }
 const dayKind = (d) => sessionsOnDate(d).length ? "train" : "rest";
 const r0f = (v) => Math.round(v || 0).toLocaleString("en-GB");
+// One line for the routine card on the Plan tab, so today's totals get logged.
+window.TDfuelLine = () => {
+  if (!db || !F.loaded) return null;
+  const t = todayKey(), x = F.items[t] || {}, tg = fuelTargets()[dayKind(t)] || {};
+  if (x.kcal) return `<b>${r0f(x.kcal)}</b> of ${r0f(tg.k)} kcal${x.p != null && tg.p ? ` · protein <b>${r0f(x.p)}</b> of ${tg.p} g` : ""}`;
+  const y = F.items[addDays(t, -1)] || {};
+  return y.kcal ? "Not logged yet. Add today's totals from Nutracheck tonight." : "<b>Yesterday and today not logged yet.</b>";
+};
 function renderFuel(){
   const v = $("fuelView"); if (!v || v.hidden) return;
   const t = todayKey(); if (!F.date) F.date = t;
@@ -2593,7 +2601,7 @@ window.TDTrainDays = () => {
 
 /* ---------- boot ---------- */
 render();
-try { const tt = localStorage.getItem("td-tab"); if (tt === "body" || tt === "checkin" || tt === "races" || tt === "fuel") setTab(tt); } catch(e){}
+try { const tt = localStorage.getItem("td-tab"); if (tt === "body" || tt === "races" || tt === "fuel") setTab(tt); } catch(e){}
 (async () => {
   const [d, m, sm] = await Promise.all([use("db"), use("mcp"), use("sample")]);
   db = d; mcp = m; sample = sm;
@@ -2609,7 +2617,7 @@ try { const tt = localStorage.getItem("td-tab"); if (tt === "body" || tt === "ch
   }, err => { S.loaded.weeks = true; toast("Couldn't load your weeks: " + (err.message || err.code)); render(); });
   db.collection("plans").onSnapshot(snap => { snap.docs.forEach(x => { S.plans[x.id] = x.data(); }); render(); });
   db.collection("meals").onSnapshot(snap => { MU.list = snap.docs.map(x => Object.assign({ id: x.id }, x.data())); if (S.tab === "fuel" && !(document.activeElement && document.activeElement.closest && document.activeElement.closest("#fuelView .fform"))) renderFuel(); });
-  db.collection("fuel").onSnapshot(snap => { const o = {}; snap.docs.forEach(x => { o[x.id] = x.data(); }); F.items = o; F.loaded = true; if (S.tab === "fuel" && !(document.activeElement && document.activeElement.closest && document.activeElement.closest("#fuelView .fform"))) renderFuel(); });
+  db.collection("fuel").onSnapshot(snap => { const o = {}; snap.docs.forEach(x => { o[x.id] = x.data(); }); F.items = o; F.loaded = true; if (window.CKD && window.CKD.prompt) window.CKD.prompt(); if (S.tab === "fuel" && !(document.activeElement && document.activeElement.closest && document.activeElement.closest("#fuelView .fform"))) renderFuel(); });
   db.collection("bench").onSnapshot(snap => { const o = {}; snap.docs.forEach(x => { o[x.id] = x.data(); }); P.bench = o; renderSide(); });
   db.collection("logs").onSnapshot(snap => { const o = {}; snap.docs.forEach(x => { o[x.id] = x.data(); }); S.logs = o; render(); });
   db.collection("checkins").onSnapshot(snap => { snap.docs.forEach(x => { S.checkins[x.id] = x.data(); }); });
@@ -3452,62 +3460,49 @@ async function boot(){
   try { if (localStorage.getItem("ckd-train") === "1" && S.tab !== "checkin") loadTrain(); } catch(_){}
 }
 
-/* ---------- push check-in: asks only what makes sense at this time of day ---------- */
-// Morning (05:00-11:59): how last night felt, night sweats/flushes overnight, progestogen and patch.
-// Evening (17:00-23:59): energy and mood across the day, hot flushes today. Same d_<date> doc as the Check-in tab.
-const PQ_LEVEL = [["0","None"],["1","A few"],["2","Lots"]];
-// One check-in a day, at the end of the day (from 17:00). The morning prompt is off: Viki prefers doing it all in the evening.
-function pqMode(){ const h = new Date().getHours(); return h >= 17 ? "pm" : null; }
-function pqHidden(mode, d){ try { return localStorage.getItem("pq-" + mode + "-" + d) === "skip"; } catch(_){ return !!S["pqSkip" + mode + d]; } }
+/* ---------- today's routine on the Plan tab: HRT, supplements, bleeding, and a fuel nudge ---------- */
+// Viki (5 Dec 2026): the daily check-in (mood, energy, symptoms) is dropped; she keeps the routine ticks.
+// Same d_<date> doc as before, so history and the Body tab's cycle context (bleeds) keep working.
 function renderPrompt(){
   const host = document.getElementById("ckPrompt"); if (!host) return;
-  const mode = pqMode(), d = todayKey(), x = S.days[d] || {};
-  if (!mode || !S.loaded || S.noDb || x[mode + "Done"] || pqHidden(mode, d)) { host.innerHTML = ""; return; }
-  if (host.contains(document.activeElement) && host.innerHTML) { /* keep focus while tapping */ }
-  const c = cfg(), btns = (k, vals, cur) => `<div class="pqb">${vals.map(([v, l]) => `<button type="button" data-pq="set" data-k="${k}" data-v="${v}" aria-pressed="${String(cur) === v}">${l}</button>`).join("")}</div>`;
-  const scale = (k) => btns(k, [1,2,3,4,5,6,7,8,9,10].map(n => [String(n), String(n)]), rv(d, k)).replace('<div class="pqb">', '<div class="pqb pqs">');
-  const lvl = (k) => btns("sym:" + k, PQ_LEVEL, x.sym && x.sym[k] ? x.sym[k] : (x[mode + "Seen"] && x[mode + "Seen"][k] ? 0 : ""));
-  let body;
-  if (mode === "am") {
-    const due = patchDue(d), supps = c.supps || [], sTaken = supps.filter(n => x.supps && x.supps[n]).length;
-    body = `<div class="pqh"><b>Morning check-in</b><span class="small muted">About last night. Three taps.</span></div>
-      <div class="pqrow"><span>Sleep, how it felt</span>${scale("sleepFelt")}</div>
-      <div class="pqrow"><span>Night sweats or flushes</span>${lvl("nightSweat")}</div>
-      <div class="pqrow"><span>Routine</span><div class="pqb"><label class="pqc"><input type="checkbox" data-pq="flag" data-k="prog"${x.prog ? " checked" : ""}> ${esc(c.prog)}</label>${supps.length ? `<label class="pqc"><input type="checkbox" data-pq="supps"${sTaken === supps.length ? " checked" : ""}> Usual supplements</label>` : ""}${due ? `<label class="pqc"><input type="checkbox" data-pq="flag" data-k="patch"${x.patch ? " checked" : ""}> <b>Patch change today</b></label>` : ""}</div></div>`;
-  } else {
-    const due = patchDue(d), supps = c.supps || [], sTaken = supps.filter(n => x.supps && x.supps[n]).length;
-    body = `<div class="pqh"><b>End of day</b><span class="small muted">Your whole day in one go. Out of 10.</span></div>
-      <div class="pqrow"><span>Energy today</span>${scale("energy")}</div>
-      <div class="pqrow"><span>Mood today</span>${scale("mood")}</div>
-      <div class="pqrow"><span>Sleep last night, how it felt</span>${scale("sleepFelt")}</div>
-      <div class="pqrow"><span>Hot flushes today</span>${lvl("hot")}</div>
-      <div class="pqrow"><span>Night sweats last night</span>${lvl("nightSweat")}</div>
-      <div class="pqrow"><span>Routine</span><div class="pqb"><label class="pqc"><input type="checkbox" data-pq="flag" data-k="prog"${x.prog ? " checked" : ""}> ${esc(c.prog)}</label>${supps.length ? `<label class="pqc"><input type="checkbox" data-pq="supps"${sTaken === supps.length ? " checked" : ""}> Usual supplements</label>` : ""}${due ? `<label class="pqc"><input type="checkbox" data-pq="flag" data-k="patch"${x.patch ? " checked" : ""}> <b>Patch changed today</b></label>` : ""}</div></div>`;
+  if (!S.loaded || S.noDb) { host.innerHTML = ""; return; }
+  if (host.contains(document.activeElement) && document.activeElement.type === "checkbox") { /* re-render is fine for checkboxes */ }
+  const d = todayKey(), x = S.days[d] || {}, c = cfg(), supps = c.supps || [], due = patchDue(d);
+  const sOn = supps.filter(n => x.supps && x.supps[n]).length;
+  const total = 1 + (due ? 1 : 0) + supps.length, done = (x.prog ? 1 : 0) + (due && x.patch ? 1 : 0) + sOn;
+  const fl = window.TDfuelLine ? window.TDfuelLine() : null;
+  const fuel = fl ? `<div class="pqrow"><span>Fuel today</span><div class="pqb" style="align-items:center"><span class="small">${fl}</span><button type="button" class="lane-link" data-pq="fuel">Open Fuel</button></div></div>` : "";
+  if (done === total && !S.pqOpen) {
+    host.innerHTML = `<section class="pq" aria-label="Today's routine"><div class="pqh"><b>Routine</b><span class="small muted">All done today${(x.bleed || 0) > 0 ? " · bleeding: " + esc(BLEED[x.bleed].toLowerCase()) : ""}</span><button type="button" class="lane-link" data-pq="open">Show</button></div>${fuel}</section>`;
+    return;
   }
-  host.innerHTML = `<section class="pq" aria-label="${mode === "am" ? "Morning check-in" : "End of day check-in"}">${body}
-    <div class="row"><button class="btn btn-pri btn-sm" type="button" data-pq="done">Done</button><button class="btn btn-ghost btn-sm" type="button" data-pq="skip">Not now</button><button class="lane-link" type="button" data-pq="more">Something else to log?</button></div></section>`;
+  const chk = (attrs, on, label) => `<label class="pqc"><input type="checkbox" ${attrs}${on ? " checked" : ""}> ${label}</label>`;
+  host.innerHTML = `<section class="pq" aria-label="Today's routine">
+    <div class="pqh"><b>Routine</b><span class="small muted">${done} of ${total} done today</span>${done === total ? `<button type="button" class="lane-link" data-pq="close">Hide</button>` : ""}</div>
+    <div class="pqrow"><span>HRT</span><div class="pqb">${chk('data-pq="flag" data-k="prog"', x.prog, esc(c.prog))}${due ? chk('data-pq="flag" data-k="patch"', x.patch, "<b>Patch change today</b>") : `<span class="small muted">Next patch ${esc(dateLabel(nextPatch(addDays(d, 1)) || d))}</span>`}</div></div>
+    ${supps.length ? `<div class="pqrow"><span>Supplements</span><div class="pqb">${supps.map(n => chk(`data-pq="supp" data-n="${esc(n)}"`, x.supps && x.supps[n], esc(n))).join("")}${supps.length > 1 ? chk('data-pq="supps"', sOn === supps.length, "<i>all</i>") : ""}</div></div>` : ""}
+    <div class="pqrow"><span>Bleeding</span><div class="pqb">${BLEED.map((b, i) => `<button type="button" data-pq="bleed" data-v="${i}" aria-pressed="${(x.bleed || 0) === i}">${b}</button>`).join("")}</div></div>
+    ${fuel}</section>`;
 }
 document.addEventListener("click", (e) => {
-  const el = e.target.closest("#ckPrompt [data-pq]"); if (!el) return;
-  const a = el.dataset.pq, d = todayKey(), mode = pqMode(); if (!mode) return;
-  if (a === "set") {
-    const k = el.dataset.k, v = Number(el.dataset.v);
-    if (k.startsWith("sym:")) { const sk = k.slice(4); edit(d, x => { x.sym = x.sym || {}; x[mode + "Seen"] = Object.assign({}, x[mode + "Seen"] || {}, { [sk]: true }); if (v) x.sym[sk] = v; else delete x.sym[sk]; }, true); }
-    else edit(d, x => { to10(x); if (x[k] === v) delete x[k]; else x[k] = v; }, true);
-    renderPrompt(); if (visible()) softRender();
-  } else if (a === "done") { edit(d, x => { x[mode + "Done"] = true; }, true); renderPrompt(); if (visible()) softRender(); }
-  else if (a === "skip") { try { localStorage.setItem("pq-" + mode + "-" + d, "skip"); } catch(_){ S["pqSkip" + mode + d] = true; } renderPrompt(); }
-  else if (a === "more") { if (window.TDsetTab) window.TDsetTab("checkin"); }
+  const el = e.target.closest("#ckPrompt [data-pq]"); if (!el || el.tagName === "INPUT") return;
+  const a = el.dataset.pq, d = todayKey();
+  if (a === "bleed") { const v = Number(el.dataset.v); edit(d, x => { x.bleed = v; if (!x.bleed) delete x.bleed; }, true); renderPrompt(); if (visible()) softRender(); }
+  else if (a === "open") { S.pqOpen = true; renderPrompt(); }
+  else if (a === "close") { S.pqOpen = false; renderPrompt(); }
+  else if (a === "fuel") { if (window.TDsetTab) window.TDsetTab("fuel"); window.scrollTo(0, 0); }
 });
 document.addEventListener("change", (e) => {
-  const sp = e.target.closest && e.target.closest("#ckPrompt [data-pq='supps']");
-  if (sp) { const on = sp.checked, list = cfg().supps || []; edit(todayKey(), x => { if (on) { x.supps = {}; list.forEach(n => { x.supps[n] = true; }); } else delete x.supps; }, true); if (visible()) softRender(); return; }
-  const el = e.target.closest && e.target.closest("#ckPrompt [data-pq='flag']"); if (!el) return;
-  const k = el.dataset.k, on = el.checked; edit(todayKey(), x => { if (on) x[k] = true; else delete x[k]; }, true); if (visible()) softRender();
+  const el = e.target.closest && e.target.closest("#ckPrompt input[data-pq]"); if (!el) return;
+  const a = el.dataset.pq, on = el.checked, d = todayKey();
+  if (a === "supps") { const list = cfg().supps || []; edit(d, x => { if (on) { x.supps = {}; list.forEach(n => { x.supps[n] = true; }); } else delete x.supps; }, true); }
+  else if (a === "supp") { const n = el.dataset.n; edit(d, x => { x.supps = x.supps || {}; if (on) x.supps[n] = true; else delete x.supps[n]; if (!Object.keys(x.supps).length) delete x.supps; }, true); }
+  else if (a === "flag") { const k = el.dataset.k; edit(d, x => { if (on) x[k] = true; else delete x[k]; }, true); }
+  renderPrompt(); if (visible()) softRender();
 });
 setInterval(renderPrompt, 5 * 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) renderPrompt(); });
-window.CKD = { bleeds(){ return Object.keys(S.days || {}).filter(d => (S.days[d].bleed || 0) > 0).sort(); }, show(){ rebuildW(); render(); if (S.tab === "trends" && S.trainState === "idle") { try { if (localStorage.getItem("ckd-train") === "1") loadTrain(); } catch(_){} } } };
+window.CKD = { prompt: renderPrompt, bleeds(){ return Object.keys(S.days || {}).filter(d => (S.days[d].bleed || 0) > 0).sort(); }, show(){ rebuildW(); render(); if (S.tab === "trends" && S.trainState === "idle") { try { if (localStorage.getItem("ckd-train") === "1") loadTrain(); } catch(_){} } } };
 boot();
 })();
 </script>
