@@ -297,16 +297,6 @@ h1{font-family:var(--f-display);font-weight:700;font-size:clamp(26px,3.4vw,38px)
 @media (max-width:720px){.lrow{grid-template-columns:minmax(0,1fr) 70px auto}.lrow .daypick{grid-column:1/-1;order:5}}
 .today-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid var(--line);padding-top:12px}
 .train-s{display:flex;flex-direction:column;gap:4px;min-width:0}
-.mroutine{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:14px;display:flex;flex-direction:column;gap:8px}
-.mr-h{display:flex;align-items:baseline;gap:10px}
-.mr-h b{font-family:var(--f-display);font-size:17px}
-.mr-l{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
-.mr-l li{border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;min-width:0}
-.mr-l li.done{background:var(--ok-bg);border-color:transparent}
-.mr-l li.done b{text-decoration:line-through;color:var(--muted)}
-.mr-l label{display:flex;gap:8px;align-items:flex-start;cursor:pointer}
-.mr-l input{width:17px;height:17px;margin-top:2px;accent-color:var(--ok);flex:none}
-.mr-a{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding-left:25px}
 .whoopq{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:8px;margin-top:2px}
 .train-s b{overflow-wrap:anywhere}
 .train details summary{cursor:pointer;font-size:12px;color:var(--muted)}
@@ -1167,25 +1157,7 @@ function renderSelBar() {
   const n = S.sel.size; bar.hidden = n === 0;
   if (n) bar.innerHTML = `<span><b>${n}</b> selected</span><button class="btn btn-sun btn-sm" data-act="addsel" type="button">Add ${n} to today</button><button class="btn btn-sm" data-act="donesel" type="button">Mark done</button><button class="btn btn-sm" data-act="delsel" type="button">Delete</button><button class="btn btn-sm btn-ghost" data-act="clearsel" type="button">Clear</button>`;
 }
-// Your morning, in order. Ticks are kept on this device for today only; each step opens where you do it.
-const JOURNAL_DESK_URL = "https://claude.ai/artifact/X65TxE8XSqZgEUvytfL7Vj";
-const ROUTINE = () => [
-  { k:"whoop", n:"Whoop report", d:"Ask Whoop Coach, paste in Training Desk → Body", url: TRAINING_DESK_URL, copy:true },
-  { k:"check", n:"Check-in", d:"Training Desk → Check-in tab", url: TRAINING_DESK_URL },
-  { k:"journal", n:"Journal", d:"10 minutes, then read it back", url: JOURNAL_DESK_URL },
-  { k:"plan", n:"Plan today", d:"Run the sweep, pick today's tasks", url: null }
-];
-const ROUTINE_MEM = {};
-function routineDone(){ const k = "md-routine-" + todayKey; try { const v = localStorage.getItem(k); if (v) return JSON.parse(v); } catch(e){} return Object.assign({}, ROUTINE_MEM[k] || {}); }
-function renderRoutine(){
-  const host = $("mroutine"); if (!host) return;
-  const R = ROUTINE(), done = routineDone(), n = R.filter(r => done[r.k]).length;
-  host.innerHTML = `<div class="mr-h"><b>Your morning</b><span class="eyebrow">${n} of ${R.length}</span></div><ol class="mr-l">${R.map((r, i) => `<li class="${done[r.k] ? "done" : ""}">
-    <label><input type="checkbox" data-routine="${r.k}" ${done[r.k] ? "checked" : ""}><span><b>${i + 1}. ${esc(r.n)}</b><br><span class="ctx">${esc(r.d)}</span></span></label>
-    <span class="mr-a">${r.copy ? `<button class="chip" data-act="copyWhoop" type="button">Copy prompt</button>` : ""}${r.url ? `<a class="ext" href="${r.url}" target="_blank" rel="noopener">Open ↗</a>` : ""}</span></li>`).join("")}</ol>`;
-}
-document.addEventListener("change", (e) => { const k = e.target && e.target.dataset && e.target.dataset.routine; if (!k) return; const d = routineDone(); if (e.target.checked) d[k] = true; else delete d[k]; ROUTINE_MEM["md-routine-" + todayKey] = d; try { localStorage.setItem("md-routine-" + todayKey, JSON.stringify(d)); } catch(_){} renderRoutine(); });
-function renderAll() { renderRoutine(); renderHeader(); renderTimer(); renderHours(); renderSources(); renderNotices(); renderTray(); renderEverything(); renderToday(); renderSelBar(); }
+function renderAll() { renderHeader(); renderTimer(); renderHours(); renderSources(); renderNotices(); renderTray(); renderEverything(); renderToday(); renderSelBar(); }
 
 /* ---------- plan actions ---------- */
 function addMany(ids) {
@@ -1464,9 +1436,9 @@ function renderDaySide() {
   const ph = $("personal"); if (!ph) return;
   const life = S.lifeToday || [];
   const lifeOpen = life.filter(t => t.status !== "done").length;
-  ph.innerHTML = `<div class="dch"><h2>Personal</h2>${life.length ? `<span class="eyebrow">${lifeOpen} to do</span>` : ""}</div>` + (life.length
-    ? `<ul class="pl">${life.map(t => `<li class="${t.status === "done" ? "done" : ""}"><label><input type="checkbox" id="pl-${esc(t.id)}" data-act="toggle" data-id="${esc(t.id)}" ${t.status === "done" ? "checked" : ""}><span>${esc(t.title)}</span></label></li>`).join("")}</ul>`
-    : `<div class="none">Nothing personal planned. Add one below your tasks with the client set to Personal.</div>`);
+  const habits = cfg().habits || [];
+  ph.innerHTML = `<div class="dch"><h2>Home &amp; routine</h2>${life.length ? `<span class="eyebrow">${lifeOpen} personal to do</span>` : ""}</div>` +
+    (habits.length || life.length ? habitBoxHTML(habits, life) : `<div class="none">No habits or personal tasks today. Add habits in Settings, or a task with the client set to Personal.</div>`);
   renderDeclutter();
 }
 function meetingById(id) { return S.day && S.day.meetings.find(x => x.id === id); }
@@ -2468,7 +2440,7 @@ function habitBoxHTML(habits, lifeTasks) {
     return `<li class="habit${on ? " done" : ""}"><input type="checkbox" id="hb-${esc(h.id)}" data-act="habittoggle" data-id="${esc(h.id)}" ${on ? "checked" : ""}><label class="hn" for="hb-${esc(h.id)}">${esc(h.name)}</label><span></span>
       <span class="hs"><span class="dots" aria-label="${count} of 7 days this week">${dots}</span>${st >= 2 ? `<span>${st}-day streak</span>` : ""}<span class="hgoal${count >= target ? " met" : ""}">${count}/${target === 7 ? 7 : target} this week</span></span></li>`;
   }).join("");
-  const tasks = lifeTasks.map(t => `<li class="habit${t.status === "done" ? " done" : ""}"><input type="checkbox" id="pi-${esc(t.id)}" data-act="toggle" data-id="${esc(t.id)}" ${t.status === "done" ? "checked" : ""}><label class="hn" for="pi-${esc(t.id)}">${esc(t.title)}</label><span class="tag">personal</span></li>`).join("");
+  const tasks = lifeTasks.map(t => `<li class="habit${t.status === "done" ? " done" : ""}"><input type="checkbox" id="hl-${esc(t.id)}" data-act="toggle" data-id="${esc(t.id)}" ${t.status === "done" ? "checked" : ""}><label class="hn" for="hl-${esc(t.id)}">${esc(t.title)}</label><span class="tag">personal</span></li>`).join("");
   return `<div class="life" aria-label="Habits">
     <div class="life-h"><h3>Habits</h3><span class="ctx">${doneToday} of ${total} today</span><button class="btn btn-sm btn-ghost" data-act="settings" type="button" style="margin-left:auto">Edit</button></div>
     <ul>${rows}${tasks}</ul>
