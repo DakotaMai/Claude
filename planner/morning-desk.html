@@ -105,6 +105,31 @@ h1{font-family:var(--f-display);font-weight:700;font-size:clamp(26px,3.4vw,38px)
 .desk{display:flex;flex-direction:column;gap:22px}
 .pane-today{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
 .daycard.life2{border-top:4px solid var(--ok)}
+.daycard.tidy{border-top:4px solid var(--sun)}
+.dslot{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;align-items:start;border:1px solid var(--line);border-radius:8px;padding:8px 9px}
+.dslot.done{background:var(--ok-bg);border-color:transparent}
+.dslot input{width:18px;height:18px;margin-top:2px;accent-color:var(--ok);grid-row:span 2}
+.dslot .k{font-size:11.5px;color:var(--muted)}
+.dslot .k b{color:var(--ink);font-weight:600}
+.dslot .t{font-weight:500;overflow-wrap:anywhere}
+.dslot.done .t{text-decoration:line-through;color:var(--muted)}
+.dslot .acts{grid-column:2;display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px}
+.dslot .clock{font-family:var(--f-mono);font-size:12.5px;font-variant-numeric:tabular-nums}
+.dout{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.dout button{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:5px 2px;display:flex;flex-direction:column;align-items:center;font-size:11.5px;color:var(--muted)}
+.dout button b{font-family:var(--f-mono);font-size:16px;color:var(--crit);font-weight:500}
+.droom{border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.droom ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}
+.droom li{display:flex;gap:8px;align-items:flex-start;font-size:13px}
+.droom li .tt{flex:1;min-width:0;overflow-wrap:anywhere}
+.droom li.done .tt{text-decoration:line-through;color:var(--muted)}
+.dkind{font-family:var(--f-mono);font-size:10.5px;border-radius:4px;padding:1px 5px;background:var(--sunk);color:var(--muted);white-space:nowrap}
+.dkind.declutter{background:var(--ok-bg);color:var(--ok)}
+.dkind.clean{background:var(--warn-bg);color:var(--warn)}
+.dkind.reset{background:var(--crit-bg);color:var(--crit)}
+.ddots{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.ddots i{aspect-ratio:1;border-radius:4px;background:var(--sunk);display:block}
+.ddots i.on{background:var(--ok)}.ddots i.half{background:var(--ok-bg)}.ddots i.now{outline:2px solid var(--ink)}.ddots i.fut{opacity:.35}
 .todayhead{grid-column:1/-1;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 18px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 32px;align-items:center}
 .todayhead h2{font-family:var(--f-display);font-weight:700;font-size:24px;margin:0}
 @media (max-width:720px){.todayhead{grid-template-columns:minmax(0,1fr)}}
@@ -387,7 +412,7 @@ table.log tr.total td{font-weight:600;border-top:2px solid var(--ink)}
     <section class="pane pane-today" aria-label="Today">
       <div class="todayhead" id="todayhead"></div>
       <div class="today" id="today"></div>
-      <div class="dayside"><div class="daycard meet" id="meetings" aria-label="Today's meetings"></div><div class="daycard train" id="training" aria-label="Today's training"></div><div class="daycard life2" id="personal" aria-label="Personal tasks today"></div></div>
+      <div class="dayside"><div class="daycard meet" id="meetings" aria-label="Today's meetings"></div><div class="daycard train" id="training" aria-label="Today's training"></div><div class="daycard life2" id="personal" aria-label="Personal tasks today"></div><div class="daycard tidy" id="declutter" aria-label="Declutter today"></div></div>
       <div class="todayfoot" id="todayfoot"></div>
     </section>
     <section class="pane pane-all" aria-label="Everything on your plate">
@@ -496,6 +521,7 @@ const P = {
   settings: () => `data/users/${S.uid}/settings`,
   timer: () => `data/users/${S.uid}/timer`,
   habits: () => `data/users/${S.uid}/habits`,
+  declutter: () => `data/users/${S.uid}/declutter`,
   tasks: () => `data/users/${S.uid}/tasks/items`,
   entries: () => `data/users/${S.uid}/time/entries`,
   inbox: () => `data/users/${S.uid}/inbox/items`,
@@ -1441,12 +1467,131 @@ function renderDaySide() {
   ph.innerHTML = `<div class="dch"><h2>Personal</h2>${life.length ? `<span class="eyebrow">${lifeOpen} to do</span>` : ""}</div>` + (life.length
     ? `<ul class="pl">${life.map(t => `<li class="${t.status === "done" ? "done" : ""}"><label><input type="checkbox" id="pl-${esc(t.id)}" data-act="toggle" data-id="${esc(t.id)}" ${t.status === "done" ? "checked" : ""}><span>${esc(t.title)}</span></label></li>`).join("")}</ul>`
     : `<div class="none">Nothing personal planned. Add one below your tasks with the client set to Personal.</div>`);
+  renderDeclutter();
 }
 function meetingById(id) { return S.day && S.day.meetings.find(x => x.id === id); }
 
 function readMeetForm() {
   return { title: $("m-title").value, client: $("m-client").value, project: $("m-proj").value, date: $("m-date").value || todayKey, start: $("m-start").value, mins: Number($("m-dur").value) || 30, note: $("m-note").value, calEventId: $("meetForm").dataset.cal || null };
 }
+
+/* ---------- declutter: three 10-minute home jobs a day ---------- */
+// Two declutter jobs from different rooms plus one clean-or-reset job, picked each day from a library of ~10-minute
+// jobs. Rooms take turns (the room touched longest ago goes first), so no two weeks repeat. Declutter jobs tick off
+// for good (a room can start a fresh round); clean and reset jobs come round again. Lives in data/users/<id>/declutter.
+const DT = (room, type, list) => list.map((t, i) => ({ id: room + "-" + type[0] + i, t, type, done: false, last: "" }));
+const DECL_DEF = () => ({ v: 2, log: {}, rooms: [
+  { id: "kit", name: "Kitchen", tasks: [...DT("kit", "declutter", ["Fridge door shelves: bin anything out of date", "Fridge top and middle shelves", "Fridge drawers and bottom shelf", "Food cupboard: top shelf, check the dates", "Food cupboard: lower shelves", "Pans: pull out anything you haven't used this year", "Tubs and lids: match them up, recycle the orphans", "Mugs and glasses: keep the favourites, donate the rest", "Plates and bowls cupboard", "Kitchen bookcase: top shelf", "Kitchen bookcase: middle shelf", "Kitchen bookcase: bottom shelf", "The junk drawer", "Under the sink"]), ...DT("kit", "clean", ["Wipe out the fridge shelves you've cleared", "Wipe cupboard fronts and handles", "Clean the hob", "Microwave inside and out", "Mop the kitchen floor", "Dust the kitchen bookcase"])] },
+  { id: "liv", name: "Front room", tasks: [...DT("liv", "declutter", ["Bookcase: top shelf", "Bookcase: second shelf", "Bookcase: third shelf", "Bookcase: bottom shelf", "Front room cupboard: top half", "Front room cupboard: bottom half", "Coffee table: keep only what lives there", "Cables and chargers: bin the mystery ones", "Down the sofa and under the cushions", "Throws and cushions: keep the ones you love"]), ...DT("liv", "clean", ["Hoover the front room", "Dust the bookcase", "Dust the TV unit and skirting boards", "Wipe the coffee and side tables"])] },
+  { id: "bed", name: "Bedroom", tasks: [...DT("bed", "declutter", ["Wardrobe: tops you haven't worn this year", "Wardrobe: jumpers and cardigans", "Wardrobe: trousers and jeans", "Wardrobe: dresses and skirts", "Coats and jackets", "Shoes: pairs you never wear", "Bags", "Bedroom shelves: one shelf", "Bedroom shelves: the next shelf", "Bedroom cupboard: one section", "Bedroom cupboard: the next section", "Bedside table and drawer", "Under the bed: one side", "Under the bed: the other side", "The chair pile", "Sock and underwear drawer"]), ...DT("bed", "clean", ["Hoover the bedroom", "Dust the bedroom surfaces", "Change the bed"])] },
+  { id: "bath", name: "Bathroom", tasks: [...DT("bath", "declutter", ["Bin out-of-date products and samples", "Under-sink cupboard", "Shower and bath shelf"]), ...DT("bath", "clean", ["Sink and taps", "The loo", "Wipe down the shower or bath", "Mop the bathroom floor"])] },
+  { id: "hall", name: "Hall and stairs", tasks: [...DT("hall", "declutter", ["Shoes by the door", "Coats on the hooks", "The stairs pile", "Keys, post and bags"]), ...DT("hall", "clean", ["Hoover the stairs", "Hoover the hall"])] },
+  { id: "ovr", name: "Overwhelmed spots", tasks: DT("ovr", "declutter", ["The worst pile in the house: 10 minutes on it (rename me)", "The next worst pile (rename me)", "Paperwork pile: 10 minutes", "Fill one donate bag from anywhere"]) },
+  { id: "any", name: "Whole house", tasks: DT("any", "reset", ["Rubbish round: empty the bins and take the trash out", "10-thing pickup: back to their homes", "Clear the kitchen worktops", "Sofa and cushions reset", "Anything on the stairs goes up", "Bin bag blitz: one bag of rubbish from anywhere"]) }
+] });
+S.decl = DECL_DEF(); S.declLoaded = false;
+const D_TYPES = [["declutter"], ["declutter"], ["clean", "reset"]], D_LABEL = ["Declutter", "Declutter", "Clean or reset"];
+const D_OUTS = [["donate", "Donate"], ["bin", "Bin"], ["recycle", "Recycle"], ["sell", "Sell"]];
+let declTimer = null, declSlot = -1, declEnd = 0, declSaveT = null;
+function declMerge(x) { if (x && x.v === 2 && Array.isArray(x.rooms)) S.decl = Object.assign(DECL_DEF(), x, { log: x.log || {} }); }
+function declDay(k) { k = k || todayKey; const L = S.decl.log, d = (L[k] = L[k] || {}); d.picks = d.picks || []; d.done = d.done || []; d.out = d.out || {}; d.skipped = d.skipped || []; return d; }
+const declAll = () => S.decl.rooms.flatMap(r => r.tasks.map(t => Object.assign({ room: r }, t)));
+function declFind(id) { for (const r of S.decl.rooms) { const t = r.tasks.find(x => x.id === id); if (t) return [r, t]; } return []; }
+function declPick(si, taken) {
+  const d = declDay(), types = D_TYPES[si], skip = new Set(d.skipped);
+  const used = new Set(taken.concat(d.skipped).map(id => (declFind(id)[0] || {}).id));
+  const kind = t => t.type === "declutter" ? "d" : "c", gl = {}, everything = declAll();
+  everything.forEach(t => { const g = t.room.id + kind(t); if (t.last && (!gl[g] || t.last > gl[g])) gl[g] = t.last; });
+  const idx = new Map(everything.map((t, i) => [t.id, String(i).padStart(4, "0")]));
+  const score = t => (used.has(t.room.id) ? "1" : "0") + (gl[t.room.id + kind(t)] || "0000-00-00") + (t.last || "0000-00-00") + idx.get(t.id);
+  const pool = everything.filter(t => types.includes(t.type) && !(t.type === "declutter" && t.done) && !taken.includes(t.id) && !skip.has(t.id));
+  pool.sort((a, b) => score(a) < score(b) ? -1 : score(a) > score(b) ? 1 : 0);
+  return pool.length ? pool[0].id : null;
+}
+function declEnsure() {
+  const d = declDay(); let ch = false;
+  for (let i = 0; i < 3; i++) if (!d.picks[i] || !declFind(d.picks[i])[1]) { const p = declPick(i, d.picks.filter((x, j) => j !== i && x)); if (p !== (d.picks[i] || null)) { d.picks[i] = p; ch = true; } }
+  return ch;
+}
+function saveDecl() {
+  renderDeclutter(); if (document.querySelector("[data-decl-drawer]")) openDeclDrawer(true);
+  if (!canSave()) return;
+  clearTimeout(declSaveT);
+  declSaveT = setTimeout(() => db.doc(P.declutter()).set(JSON.parse(JSON.stringify(S.decl))).catch(fail("save your declutter jobs")), 400);
+}
+const declScore = k => { const d = S.decl.log[k]; const n = d && d.done ? d.done.length : 0; return n >= 3 ? 2 : n ? 1 : 0; };
+function declStreak() { let n = 0; const d = new Date(todayKey + "T12:00:00"); if (!declScore(ymd(d))) d.setDate(d.getDate() - 1); while (declScore(ymd(d))) { n++; d.setDate(d.getDate() - 1); } return n; }
+function renderDeclutter() {
+  const host = $("declutter"); if (!host) return;
+  if (S.declLoaded || !canSave()) declEnsure();
+  const d = declDay(), streak = declStreak(), out = Object.values(d.out).reduce((a, b) => a + b, 0);
+  const slots = d.picks.map((id, i) => {
+    const [r, t] = declFind(id);
+    if (!t) return `<div class="dslot"><span></span><div class="t">Nothing left of this kind. Add jobs in the job list.</div></div>`;
+    const on = d.done.includes(t.id), timing = declSlot === i;
+    return `<div class="dslot${on ? " done" : ""}"><input type="checkbox" data-act="declcheck" data-i="${i}" ${on ? "checked" : ""} aria-label="Done: ${esc(t.t)}">
+      <div class="k"><b>${D_LABEL[i]}</b> · ${esc(r.name)}</div><div class="t">${esc(t.t)}</div>
+      ${on ? "" : `<div class="acts"><button class="btn btn-sm${timing ? " btn-ink" : ""}" data-act="decltimer" data-i="${i}" type="button">${timing ? "Stop" : "10 min"}</button>${timing ? `<span class="clock" id="dclock">10:00</span>` : `<button class="btn btn-sm btn-ghost" data-act="declswap" data-i="${i}" type="button">Swap</button>`}</div>`}</div>`;
+  }).join("");
+  host.innerHTML = `<div class="dch"><h2>Declutter</h2><span class="eyebrow">${d.done.length} of 3${streak ? ` · ${streak}-day streak` : ""}</span></div>
+    <div style="display:flex;flex-direction:column;gap:6px">${slots}</div>
+    <div class="dout">${D_OUTS.map(([k, l]) => `<button type="button" data-act="declout" data-id="${k}"><b>${d.out[k] || 0}</b>${l}</button>`).join("")}</div>
+    <div class="row" style="justify-content:space-between"><span class="ctx">${out ? `${out} out the door today · <button class="lane-sel" data-act="declundo" type="button">undo</button>` : "Tap once per thing that leaves the house."}</span><button class="btn btn-sm" data-act="decljobs" type="button">Job list</button></div>`;
+}
+function declTick() { const left = Math.max(0, declEnd - Date.now()), s = Math.ceil(left / 1000), c = $("dclock"); if (c) c.textContent = `${Math.floor(s / 60)}:${pad(s % 60)}`; if (!left) { declStop(); toast("Time's up. Tick it off, even if it isn't perfect."); } }
+function declStart(i) { declStop(true); declSlot = i; declEnd = Date.now() + 10 * 60000; renderDeclutter(); declTick(); declTimer = setInterval(declTick, 1000); }
+function declStop(quiet) { if (declTimer) clearInterval(declTimer); declTimer = null; declSlot = -1; if (!quiet) renderDeclutter(); }
+function openDeclDrawer(keepScroll) {
+  const box = document.querySelector(".drawer-in"), top = keepScroll && box ? box.scrollTop : 0;
+  const fmt = k => k ? new Date(k + "T12:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "";
+  const ym = todayKey.slice(0, 7), monthOut = Object.entries(S.decl.log).filter(([k]) => k.startsWith(ym)).reduce((n, [, x]) => n + Object.values(x.out || {}).reduce((a, b) => a + b, 0), 0);
+  const dec = declAll().filter(t => t.type === "declutter");
+  const start = new Date(todayKey + "T12:00:00"); start.setDate(start.getDate() - ((start.getDay() + 6) % 7) - 21);
+  let dots = ""; for (let i = 0; i < 28; i++) { const x = new Date(start); x.setDate(start.getDate() + i); const k = ymd(x), sc = declScore(k); dots += `<i class="${sc === 2 ? "on" : sc ? "half" : ""}${k === todayKey ? " now" : ""}${k > todayKey ? " fut" : ""}" title="${x.toDateString()}"></i>`; }
+  const rooms = S.decl.rooms.map(r => {
+    const dc = r.tasks.filter(t => t.type === "declutter"), c = dc.filter(t => t.done).length;
+    return `<div class="droom"><div class="row" style="justify-content:space-between"><b>${esc(r.name)}</b><span class="ctx">${dc.length ? `${c} of ${dc.length} decluttered` : ""}</span></div>
+      ${dc.length ? `<div class="mbar"><span style="width:${dc.length ? c / dc.length * 100 : 0}%;background:var(--ok)"></span></div>` : ""}
+      <ul>${r.tasks.map(t => `<li class="${t.type === "declutter" && t.done ? "done" : ""}"><span class="dkind ${t.type}">${t.type}</span><span class="tt">${esc(t.t)}</span><span class="ctx">${fmt(t.last)}</span><button class="ib del" data-act="decldel" data-id="${esc(t.id)}" type="button" aria-label="Remove job">✕</button></li>`).join("")}</ul>
+      ${dc.length && c === dc.length ? `<button class="btn btn-sm" data-act="declround" data-id="${esc(r.id)}" type="button">All clear: start a fresh round</button>` : ""}
+      <form class="row" data-decladd="${esc(r.id)}"><input class="search" style="border-radius:8px" placeholder="Add a 10-minute job" aria-label="New job in ${esc(r.name)}"><select aria-label="Kind of job" style="border:1px solid var(--line);border-radius:8px;padding:4px"><option>declutter</option><option>clean</option><option>reset</option></select><button class="btn btn-sm" type="submit">Add</button></form></div>`;
+  }).join("");
+  $("drawerHost").innerHTML = `<div class="drawer" data-act="drawerbg"><div class="drawer-in" role="dialog" aria-label="Declutter job list" data-decl-drawer="1">
+    <div class="row" style="justify-content:space-between"><h2>Declutter job list</h2><button class="btn btn-ghost" data-act="closedrawer" type="button">Close</button></div>
+    <div class="ctx">Every job is about 10 minutes. Each day picks two declutter jobs from different rooms and one cleaning or reset job, from whatever has waited longest. Rename, add or remove jobs to match your house.</div>
+    <div class="row" style="gap:18px"><span><b>${dec.filter(t => t.done).length} / ${dec.length}</b> <span class="ctx">declutter jobs done</span></span><span><b>${monthOut}</b> <span class="ctx">things out the door this month</span></span><span><b>${declStreak()}</b> <span class="ctx">day streak</span></span></div>
+    <div><div class="ctx" style="margin-bottom:4px">Last four weeks (Mon to Sun). Dark: all three done. Light: one or two.</div><div class="ddots">${dots}</div></div>
+    ${rooms}
+    <form class="row" data-decladdroom="1"><input class="search" style="border-radius:8px" placeholder="Add a room or area" aria-label="New room"><button class="btn btn-sm" type="submit">Add room</button></form>
+  </div></div>`;
+  if (top) { const b = document.querySelector(".drawer-in"); if (b) b.scrollTop = top; }
+}
+function declAct(act, el) {
+  const d = declDay(), i = Number(el.dataset.i);
+  switch (act) {
+    case "declswap": d.skipped = d.skipped.concat(d.picks[i] || []); d.picks[i] = declPick(i, d.picks.filter((x, j) => j !== i && x)); if (!d.picks[i]) { d.skipped = []; d.picks[i] = declPick(i, d.picks.filter((x, j) => j !== i && x)); } saveDecl(); return true;
+    case "decltimer": if (declSlot === i) declStop(); else declStart(i); return true;
+    case "declout": d.out[el.dataset.id] = (d.out[el.dataset.id] || 0) + 1; d.lastOut = el.dataset.id; saveDecl(); return true;
+    case "declundo": { const k = d.lastOut || Object.keys(d.out).find(x => d.out[x]); if (k && d.out[k]) d.out[k]--; d.lastOut = null; saveDecl(); return true; }
+    case "decljobs": openDeclDrawer(); return true;
+    case "declround": { const r = S.decl.rooms.find(x => x.id === el.dataset.id); if (r) r.tasks.forEach(t => { if (t.type === "declutter") t.done = false; }); saveDecl(); return true; }
+    case "decldel": { const [r, t] = declFind(el.dataset.id); if (r) { r.tasks = r.tasks.filter(x => x !== t); declEnsure(); saveDecl(); } return true; }
+  }
+  return false;
+}
+document.addEventListener("change", (ev) => {
+  const el = ev.target; if (el.dataset.act !== "declcheck") return;
+  const i = Number(el.dataset.i), d = declDay(), id = d.picks[i], [, t] = declFind(id); if (!t) return;
+  d.done = d.done.filter(x => x !== id);
+  if (el.checked) { d.done.push(id); t.last = todayKey; if (t.type === "declutter") t.done = true; if (declSlot === i) declStop(true); }
+  else if (t.type === "declutter") t.done = false;
+  saveDecl();
+});
+document.addEventListener("submit", (ev) => {
+  const f = ev.target;
+  if (f.dataset.decladd) { ev.preventDefault(); const v = f.querySelector("input").value.trim(), type = f.querySelector("select").value, r = S.decl.rooms.find(x => x.id === f.dataset.decladd); if (v && r) { r.tasks.push({ id: "dj" + Date.now().toString(36), t: v.slice(0, 90), type, done: false, last: "" }); saveDecl(); } }
+  else if (f.dataset.decladdroom) { ev.preventDefault(); const v = f.querySelector("input").value.trim(); if (v) { S.decl.rooms.push({ id: "dr" + Date.now().toString(36), name: v.slice(0, 40), tasks: [] }); saveDecl(); } }
+});
 
 /* ---------- time log ---------- */
 const monthCache = {};
@@ -2067,6 +2212,7 @@ document.addEventListener("click", async (ev) => {
   const el = ev.target.closest("[data-act]"); if (!el) return;
   const act = el.dataset.act, id = el.dataset.id, i = Number(el.dataset.i);
   if (act === "drawerbg" && ev.target !== el) return;
+  if (act.startsWith("decl") && declAct(act, el)) return;
   switch (act) {
     case "add": addMany([id]); break;
     case "amove": moveTask(id, el.dataset.from, el.dataset.to); break;
@@ -2436,6 +2582,13 @@ renderAll();
     watch("open", tasks.where("status", "==", "open"));
     watch("suggested", tasks.where("status", "==", "suggested"));
     db.doc(P.timer()).onSnapshot(snap => { const d = snap.exists ? snap.data() : null; S.timer = d && d.taskId ? d : null; renderAll(); }, () => {});
+    let declFirst = true;
+    db.doc(P.declutter()).onSnapshot(snap => {
+      if (snap.metadata && snap.metadata.hasPendingWrites) return;
+      const x = snap.exists ? snap.data() : null; declMerge(x); S.declLoaded = true;
+      if (declEnsure() && declFirst) saveDecl(); else renderDeclutter();
+      declFirst = false;
+    }, () => {});
     db.doc(P.habits()).onSnapshot(snap => { const d = snap.exists ? snap.data() : null; S.habitLog = (d && d.log) || {}; renderToday(); }, () => {});
     subscribeMonth();
     subscribeDay();
