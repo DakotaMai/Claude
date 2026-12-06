@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AFS Services Agreement</title>
+<style>
+  :root { --bg:#fff; --fg:#1a1a1a; --muted:#666; --accent:#c4501b; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#fff; --fg:#1a1a1a; } }
+  body { background:var(--bg); color:var(--fg); font-family: "Open Sans", Arial, sans-serif; font-size:15px; line-height:1.55; margin:0; padding:16px; }
+  .bar { max-width:760px; margin:0 auto 16px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; font-size:13px; color:var(--muted); }
+  button { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:8px 14px; font-size:14px; cursor:pointer; }
+  #doc { max-width:760px; margin:0 auto; }
+  h1 { font-size:28px; line-height:1.25; margin:0 0 20px; }
+  h2 { font-size:22px; margin:26px 0 6px; }
+  p { margin:0 0 10px; }
+  ul, ol { margin:0 0 12px; padding-left:28px; }
+  li { margin-bottom:4px; }
+</style>
+</head>
+<body>
+<div class="bar"><button id="copy">Copy agreement</button><span id="msg">Copies with formatting. Paste straight into the GHL document.</span></div>
+<div id="doc">
+<h1>Services agreement: GoHighLevel implementation for Aluminium Fire Systems</h1>
+
+<h2>1. Parties and background</h2>
+<p>This agreement is between:</p>
+<ul>
+<li><strong>Ember</strong> (Victoria Lewis Business Support Ltd trading as Ember) of 218 Bromwich Road, Worcester, WR2 4BE (the "Provider"); and</li>
+<li><strong>Aluminium Fire Systems Ltd</strong> of 340 Summer Lane, Birmingham B19 3QL (the "Client").</li>
+</ul>
+<p>The Client wants GoHighLevel (GHL) to be the single record for its customers and jobs. The Provider will build and configure GHL for the Client, connect it to the Client's other systems, set up the automations and reporting below, and train the Client's team, as set out below. The Client has said its customer journey and processes are already mapped and documented, so no audit or process mapping is included.</p>
+
+<h2>2. Services</h2>
+<p>The Provider will deliver the following (the "Services"):</p>
+<ol>
+<li><strong>Kick-off session</strong> (about 2 hours, in person at the Client's site). We go through the Client's existing processes and documents and how they feed into the GHL build. We confirm the technical decisions: what GHL controls and what stays in Airtable, the Xero method, and how order confirmations are signed. We also review which current tools GHL could replace, and look at where AI can drive the Client's processes from the start (such as follow-ups, task allocation, data updates and reporting), so the build is designed around it.</li>
+<li><strong>GHL build</strong>, in the Client's own GHL account:
+<ul>
+<li>Pipeline rebuild, with stage rules so a deal can't move on until the required information is in.</li>
+<li>Data rules: a mandatory lost reason, quote expiry after 30 days, and a "likely to reorder?" field on completion.</li>
+<li>Data clean-up: de-duplicating customers, clearing stale opportunities and importing clean contacts from Xero, up to 10,000 contacts and opportunities.</li>
+<li>Xero and GHL: invoices from GHL to Xero, and payments in Xero updating the GHL record.</li>
+<li>Order confirmation signing, using GHL's document signer or the Client's existing Adobe Sign, as agreed at the kick-off.</li>
+<li>Outlook email sync into GHL, and linked SharePoint job folders.</li>
+</ul>
+</li>
+<li><strong>Automations and reporting</strong>, in the Client's GHL account:
+<ul>
+<li>Quote follow-ups: a call task on day 2, then chasers at day 10 and day 20.</li>
+<li>Reminders for unsigned order confirmations (two chasers).</li>
+<li>Internal task notifications, so the right person is told when something needs doing.</li>
+<li>A new customer account form in GHL that creates the customer record, so details are captured once. Sending these details automatically into Xero depends on the Client's Xero contact set-up, which the Provider will check at the kick-off. If it needs more than a small amount of work, the Provider will confirm the cost first under section 3.</li>
+<li>A one-way handover to Airtable: when a deal reaches Verbal, a job is created in Airtable with the customer, contact, value and job reference. This depends on the Provider confirming at the kick-off that the Client's Airtable set-up supports it. If it doesn't, the Provider will confirm any cost first under section 3.</li>
+<li>A core sales dashboard showing pipeline value by stage, enquiries and conversion rate, won and lost value by month, lost reasons, quotes due to expire, stalled deals, and customers flagged as likely to reorder. The exact measures are agreed at the kick-off.</li>
+</ul>
+</li>
+<li><strong>Documentation and SOPs</strong> for each workflow, integration and field, in plain English.</li>
+<li><strong>Training</strong>: a half day (about 4 hours) in person at the Client's site for the team, plus training for the Client's administrator so they can maintain the system.</li>
+<li><strong>Post-launch support</strong>, as set out in section 7.</li>
+</ol>
+<p><strong>Not included:</strong> a customer journey audit or process mapping (removed at the Client's request); a two-way integration between GHL and Airtable (job status, payments and documents updating on both sides); building AI agents or AI tools; the Phase 2 and Phase 3 items in the Provider's proposal; and changes to the Client's processes after the kick-off. The Provider can quote for any of these separately.</p>
+
+<h2>3. Timeline and the Client's responsibilities</h2>
+<p>The parties aim for GHL to be live <strong>within about 8 weeks of the kick-off</strong>, and will agree the go-live date and plan at the kick-off. That date depends on the Client doing the following. The Provider isn't responsible for delays that come from the Client not doing them in time.</p>
+<p>The Client will:</p>
+<ul>
+<li>provide admin access to GHL, Xero, Airtable and Microsoft 365 (through its IT provider), with multi-factor authentication where available;</li>
+<li>provide its process documents, and tell the Provider about any changes before the kick-off ends;</li>
+<li>name Lauren Walker as its main contact, and make staff available for the kick-off and training;</li>
+<li>give feedback and sign-off within 3 working days of being asked;</li>
+<li>be responsible for the accuracy of its own data, and keep a backup before the clean-up starts.</li>
+</ul>
+<p><strong>Changes.</strong> If the Client wants something outside section 2, or changes its processes after the kick-off, the Provider will confirm the cost and timing in writing first. Extra work is charged at £100 + VAT an hour unless a fixed price is agreed, and doesn't start until the Client approves it.</p>
+
+<h2>4. Fees and payment</h2>
+<p>The fee for the Services is <strong>£2,200 + VAT</strong>, paid in two instalments:</p>
+<ul>
+<li>£1,100 + VAT, invoiced on signing in December 2026.</li>
+<li>£1,100 + VAT, invoiced in January 2027.</li>
+</ul>
+<p>In addition:</p>
+<ul>
+<li>Invoices are payable within 14 days.</li>
+<li>Travel to the Client's site for the kick-off and training is included in the fee.</li>
+<li>The fee includes the support period in section 7.</li>
+<li>Extra work agreed under section 3 is charged at £100 + VAT an hour.</li>
+<li>VAT is charged at the rate in force on the invoice date.</li>
+<li>Late payments carry interest under the Late Payment of Commercial Debts (Interest) Act 1998.</li>
+</ul>
+
+<h2>5. Ownership, access and security</h2>
+<ul>
+<li>Everything is built in the <strong>Client's own GHL account</strong>. The Provider doesn't use an agency sub-account or lock-in snapshots.</li>
+<li>Once the Client has paid for them, the Client owns its data and the workflows, fields, pipelines, forms, dashboards and documentation created for it under this agreement.</li>
+<li>The Provider keeps its own tools, templates and general know-how, and gives the Client the right to use any of these that are included in the deliverables.</li>
+<li>The Client pays for its own subscriptions and licences (GHL, Xero, Airtable, Microsoft 365 and any automation tool such as Zapier or Make). The Provider will agree any new paid tool with the Client first.</li>
+<li>The Provider will use least-privilege access, multi-factor authentication and no shared logins. The Client's IT provider can grant and remove access at any time, and the Provider will stop using access once the Services and the support period end.</li>
+</ul>
+
+<h2>6. Data protection and confidentiality</h2>
+<ul>
+<li>For any personal data the Provider handles in the Client's systems (such as customer names, contact details and order information), the Client is the controller and the Provider is the processor.</li>
+<li>The Provider will: process personal data only on the Client's written instructions and to deliver the Services; keep it confidential; apply appropriate security measures; only use the platforms the Client already uses or has agreed to (such as GHL, Xero, Airtable, Microsoft and any agreed automation tool); help the Client respond to data subject requests; tell the Client without undue delay if it becomes aware of a personal data breach; and delete or return personal data it holds when the Services end.</li>
+<li>Each party will keep the other's confidential information confidential, use it only for this agreement, and disclose it only where the law requires. This continues after the agreement ends.</li>
+</ul>
+
+<h2>7. Post-launch support</h2>
+<p>For <strong>two months</strong> after go-live, the Provider will give the Client support for questions and small fixes, by email and video call. The Provider will respond to support requests within 1 working day.</p>
+<p>"Go-live" means the date the Provider confirms in writing that the system is in use for live enquiries. "Small fixes" means minor adjustments to the existing set-up. Larger changes, such as new workflows, new integrations or new pipelines, are quoted separately under section 3.</p>
+<p>After the two months, support is available if the Client wants it: on a monthly retainer at £85 + VAT an hour (minimum 4 hours a month) under a separate agreement, or ad hoc at £100 + VAT an hour.</p>
+
+<h2>8. Liability, term and termination</h2>
+<ul>
+<li>The Provider will carry out the Services with reasonable skill and care. The Provider can't guarantee that third-party platforms (such as GHL, Xero, Microsoft, Airtable, Zapier, Make or Adobe) will work without interruption or won't change how they work.</li>
+<li>Neither party excludes liability for death or personal injury caused by negligence, for fraud, or for anything else the law doesn't allow to be excluded.</li>
+<li>Subject to that, the Provider's total liability under this agreement is limited to the fees paid or payable under it, and neither party is liable for loss of profit, loss of business or indirect or consequential loss.</li>
+<li>This agreement starts when both parties have signed it and continues until the Services and the support period are finished, unless it ends earlier.</li>
+<li>Either party can end it by giving 14 days' written notice, or straight away if the other party commits a serious breach and doesn't fix it within 14 days of being told.</li>
+<li>If the agreement ends before the Services are finished, the Client pays for the work done up to the end date, at £100 + VAT an hour, less any instalment already paid. The first instalment isn't refundable once the kick-off has taken place.</li>
+</ul>
+
+<h2>9. General</h2>
+<ul>
+<li><strong>Whole agreement.</strong> This is the whole agreement between the parties for the Services. It replaces the Provider's proposal and any earlier discussions.</li>
+<li><strong>Changes.</strong> Any change must be agreed in writing by both parties. An email is fine.</li>
+<li><strong>Transfer.</strong> Neither party may transfer this agreement to anyone else without the other's written consent.</li>
+<li><strong>Notices.</strong> Notices can be sent by email to the contacts named in this agreement.</li>
+<li><strong>Law.</strong> This agreement is governed by the law of England and Wales, and the courts of England and Wales have jurisdiction.</li>
+<li><strong>Signing.</strong> The parties can sign electronically.</li>
+</ul>
+</div>
+<script>
+document.getElementById('copy').addEventListener('click', async () => {
+  const el = document.getElementById('doc'), msg = document.getElementById('msg');
+  try {
+    await navigator.clipboard.write([new ClipboardItem({
+      'text/html': new Blob([el.innerHTML], {type:'text/html'}),
+      'text/plain': new Blob([el.innerText], {type:'text/plain'})
+    })]);
+    msg.textContent = 'Copied. Paste into the GHL document.';
+  } catch (e) {
+    const r = document.createRange(); r.selectNodeContents(el);
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    msg.textContent = 'Agreement selected. Press Ctrl+C (or Cmd+C) to copy.';
+  }
+});
+</script>
+</body>
+</html>
