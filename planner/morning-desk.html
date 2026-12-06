@@ -1076,83 +1076,17 @@ function aheadHTML() {
   }).join("");
   return `<section class="ahead" aria-label="Coming up"><h3>Coming up</h3><div class="ahead-grid">${cards}</div></section>`;
 }
-/* ---------- morning dare and one bold ask (Viki, 6 Dec 2026) ---------- */
-// Say the dare once in the planning hour, then make one bold ask during the day: work, athlete life or brands.
-// Asks are logged with one line each; the training-capture tick lives in the habits log under id x-capture.
-const ASK_IDEAS = [
-  ["Work", "Ask a happy client for a testimonial or an introduction."],
-  ["Athlete", "Post today's session: 50, first Hyrox solo, the London countdown."],
-  ["Brands", "DM a brand you already use (trainers, creatine, kit): your story in three lines, and ask about ambassadors or gifting."],
-  ["Work", "Email a past client: you've got room coming up, is anything on their list?"],
-  ["Athlete", "Ask someone at the gym to film your sled push or wall balls."],
-  ["Brands", "Ask a menopause or women's health brand whether they work with 50+ athletes."],
-  ["Work", "Ask Lee who else could use a hub like the ones you built for his clients."],
-  ["Athlete", "DM a masters Hyrox athlete you admire and ask them one question."],
-  ["Brands", "Ask a local physio or sports massage clinic about a content swap."],
-  ["Work", "Pitch the bigger version of something a client has already asked for."],
-  ["Athlete", "Ask your Hyrox gym if they'd share your road to a first solo at 50."],
-  ["Brands", "Ask Hyrox or your gym about ambassador or community programmes."],
-  ["Work", "Ask to speak on a podcast or at a local business group."],
-  ["Athlete", "Ask Alice what she'd like you to share about your training."],
-  ["Athlete", "Ask a gym friend to film your next station so you have race-style footage."],
-  ["Athlete", "Ask your Hyrox gym to repost your training clip or countdown post."],
-  ["Athlete", "Ask Alice if you can share a short quote or tip from her with your posts."],
-  ["Athlete", "Ask another 50+ woman doing Hyrox to swap a story or post together."],
-  ["Life", "Ask for the upgrade: the better table, the room, the seat."]
-];
-// Asks are logged in data/users/<id>/asks as { items:[{ id, date, kind, text, outcome: "waiting"|"yes"|"no" }] },
-// so Claude can read what's been asked and suggest the next ones (settings.askIdeas overrides the starter list).
-const ASK_KINDS = ["Work", "Athlete", "Brands", "Life"];
+/* ---------- morning dare and one big ask (Viki, 6 Dec 2026; pared back the same day) ---------- */
+// Just the phrase (tick when said) and one line for the day's big ask. No ideas, no content prompts.
+// Asks are logged in data/users/<id>/asks as { items:[{ id, date, text, outcome }] }, so Claude can read them back.
 S.asks = [];
 function saveAsks() { if (canSave()) db.doc(P.asks()).set({ items: S.asks }).catch(fail("save your ask")); }
-// Ideas for the "Training captured" tick: documenting a 50-year-old's road to a first Hyrox solo (London Olympia, 25 Apr 2027).
-const CAPTURE_IDEAS = [
-  "Film the last 30 seconds of your hardest set. No talking, just the work.",
-  "Photo of your watch after the run, lap times and heart rate showing. Caption: how it actually felt.",
-  "Countdown post: “50, on HRT, X weeks to my first Hyrox solo.” Same format every week so it becomes a series.",
-  "Before and after: one selfie walking in, one walking out. No filter.",
-  "Film a wall-ball set with the rep count on screen. Post it again in 8 weeks to show the difference.",
-  "Gym bag flat-lay: shoes, gloves, chalk, creatine, HRT patch. What a 50-year-old athlete's kit looks like.",
-  "One sentence: the thing you learned in today's session.",
-  "Benchmark day: film the test and put the time on screen (100 wall balls, sled push, parkrun).",
-  "“Too old for this?” Today's numbers, no comment needed.",
-  "One honest note on how menopause shows up in your training this week, and what helps.",
-  "Zone 2 run-walk: say why you're walking, heart rate on screen. People don't expect this bit.",
-  "Share one thing Alice told you this week and why it changed how you train.",
-  "Recovery counts too: Monday's walk, steam or mobility, and why it matters at 50.",
-  "What you ate before a hard session, and how the session went.",
-  "Sled push at men's weight. Film it from the side.",
-  "Race plan in 30 seconds: your lap rule for London (under 5:00 at the IN, run another lap).",
-  "Week in numbers: sessions, km, wall balls, best 1 km rep. Screenshot the Benchmarks panel.",
-  "Film a bad day too. The sessions that don't go well make the good ones believable.",
-  "Milestone post: 100 days to London, or your first time under a target.",
-  "Ask a gym friend to film a full station so you can watch your form back, then post the best 10 seconds."
-];
 function dareHTML() {
-  const ideas = Array.isArray(cfg().askIdeas) && cfg().askIdeas.length ? cfg().askIdeas : ASK_IDEAS;
-  const dayN = Math.floor(new Date(todayKey + "T12:00:00").getTime() / DAY) + (S.askShift || 0) * 3;
-  // one idea per kind (Work, Athlete, Brands), rotating daily; "More ideas" moves each on
-  const pick = ["Work", "Athlete", "Brands"].map(k => { const l = ideas.filter(x => x[0] === k); return l.length ? [k, l[((dayN % l.length) + l.length) % l.length][1]] : null; }).filter(Boolean);
-  const wk = weekDays(), asksWk = S.asks.filter(a => wk.includes(a.date)), daysWk = new Set(asksWk.map(a => a.date)).size;
-  const yesWk = asksWk.filter(a => a.outcome === "yes").length;
-  const today = S.asks.filter(a => a.date === todayKey), waiting = S.asks.filter(a => a.date < todayKey && a.outcome === "waiting").slice(-4);
-  const out = (a) => `<span style="display:inline-flex;gap:4px;margin-left:6px">${["yes", "no", "waiting"].map(o => `<button type="button" class="btn btn-sm ${a.outcome === o ? "" : "btn-ghost"}" data-act="askout" data-id="${esc(a.id)}" data-v="${o}" aria-pressed="${a.outcome === o}">${o === "yes" ? "Yes" : o === "no" ? "No" : "Waiting"}</button>`).join("")}</span>`;
-  const row = (a, showDate) => `<li style="font-size:13px;display:flex;flex-wrap:wrap;align-items:center;gap:4px"><span class="tag">${esc(a.kind)}</span>${showDate ? `<span class="ctx">${esc(new Date(a.date + "T12:00:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }))}</span>` : ""}<span>${esc(a.text)}</span>${out(a)}</li>`;
-  const capOn = habitDone("x-capture", todayKey), capN = wk.filter(d => habitDone("x-capture", d)).length;
-  const caps = Array.isArray(cfg().captureIdeas) && cfg().captureIdeas.length ? cfg().captureIdeas : CAPTURE_IDEAS;
-  const capIdea = caps[(((Math.floor(new Date(todayKey + "T12:00:00").getTime() / DAY) * 7 + (S.capShift || 0)) % caps.length) + caps.length) % caps.length];
-  const trName = S.train && S.train.date === todayKey && S.train.events.length && !/^(training|gym|run|lift)$/i.test(S.train.events[0].title.trim()) ? S.train.events[0].title : "";
+  const said = habitDone("x-dare", todayKey), today = S.asks.filter(a => a.date === todayKey);
   return `<div class="life" aria-label="Today's dare" style="margin-bottom:10px">
-    <div class="life-h"><h3>Today's dare</h3><span class="ctx">${daysWk}/5 days with an ask this week${yesWk ? ` · ${yesWk} yes` : ""}</span></div>
-    <div style="font-size:13.5px"><i>“Universe, I dare you to make something so ridiculously wonderful happen today that I question whether I'm living in a Disney film.”</i></div>
-    <div style="font-size:13px"><b>One bold ask.</b> Pick one or write your own:</div>
-    <ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px">${pick.map(([k, t]) => `<li><button type="button" class="btn btn-sm btn-ghost" style="text-align:left;white-space:normal;height:auto" data-act="askuse" data-k="${esc(k)}" data-t="${esc(t)}"><span class="tag">${esc(k)}</span> ${esc(t)}</button></li>`).join("")}</ul>
-    <div><button class="btn btn-sm btn-ghost" type="button" data-act="asknext">More ideas</button></div>
-    <form class="quick" id="askForm"><input id="askText" placeholder="What did you ask, and who?" aria-label="What you asked" autocomplete="off" maxlength="200" value="${esc(S.askDraft || "")}"><select id="askKind" aria-label="Kind of ask">${ASK_KINDS.map(k => `<option${k === (S.askKind || "Work") ? " selected" : ""}>${k}</option>`).join("")}</select><button class="btn btn-sm" type="submit">Log it</button></form>
-    ${today.length ? `<div class="ctx">Today</div><ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px">${today.map(a => row(a, false)).join("")}</ul>` : ""}
-    ${waiting.length ? `<div class="ctx">Still waiting to hear</div><ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px">${waiting.map(a => row(a, true)).join("")}</ul>` : ""}
-    <div style="font-size:13px;border-top:1px solid var(--line);padding-top:6px"><b>Capture idea${trName ? ` for ${esc(trName)}` : ""}:</b> ${esc(capIdea)} <button class="btn btn-sm btn-ghost" type="button" data-act="capnext">Another</button></div>
-    <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" data-act="habittoggle" data-id="x-capture" ${capOn ? "checked" : ""}> Training captured (photo, clip or post) <span class="ctx">${capN}/3 this week</span></label>
+    <label style="display:flex;gap:8px;align-items:flex-start;font-size:13.5px;cursor:pointer"><input type="checkbox" data-act="habittoggle" data-id="x-dare" ${said ? "checked" : ""} style="margin-top:3px"><i>“Universe, I dare you to make something so ridiculously wonderful happen today that I question whether I'm living in a Disney film.”</i></label>
+    ${today.length ? today.map(a => `<div style="font-size:13px"><b>Today's big ask:</b> ${esc(a.text)}</div>`).join("") : ""}
+    <form class="quick" id="askForm"><input id="askText" placeholder="${today.length ? "Another ask?" : "Today's one big ask"}" aria-label="Today's one big ask" autocomplete="off" maxlength="200" value="${esc(S.askDraft || "")}"><button class="btn btn-sm" type="submit">Save</button></form>
   </div>`;
 }
 function renderToday() {
@@ -2462,10 +2396,6 @@ document.addEventListener("click", async (ev) => {
     case "medit": { const x = meetingById(id); if (x) openMeeting({ title: x.title, client: x.client || "Unsorted", project: x.project || "", date: todayKey, start: x.start, mins: x.mins, calEventId: x.id }); break; }
     case "calpick": { const e = S.cal && S.cal.events[i]; if (!e) break; const cur = readMeetForm(); openMeeting({ title: e.title, client: e.client || cur.client, project: e.project || "", date: S.cal.date, start: e.start, mins: e.mins, calEventId: e.id }); break; }
     case "timelog": openTimeLog(); break;
-    case "asknext": S.askShift = (S.askShift || 0) + 1; renderToday(); break;
-    case "capnext": S.capShift = (S.capShift || 0) + 1; renderToday(); break;
-    case "askuse": { S.askDraft = el.dataset.t; S.askKind = el.dataset.k; renderToday(); const i = $("askText"); if (i) { i.focus(); i.select(); } break; }
-    case "askout": { const a = S.asks.find(x => x.id === el.dataset.id); if (a) { a.outcome = el.dataset.v; S.asks = S.asks.slice(); renderToday(); saveAsks(); } break; }
     case "calretry": S.train = null; S.day = null; renderToday(); loadTraining(); break;
     case "report": case "repmonth": openReport(el.dataset.client, el.dataset.month); break;
     case "repcopy": { const t = S.report && S.report.text; if (!t) break; try { await navigator.clipboard.writeText(t); toast("Copied. Paste it into your email."); } catch (e) { const d = document.querySelector(".drawer details"); if (d) { d.open = true; const ta = d.querySelector("textarea"); ta.focus(); ta.select(); } toast("Couldn't copy automatically. The text is selected below."); } break; }
@@ -2518,14 +2448,14 @@ document.addEventListener("change", (ev) => {
   else if (el.dataset.act === "clientpick") { const dl = $("projList"); if (dl) dl.outerHTML = projectList(el.value); }
   else if (el.dataset.act === "meetdate") { S.cal = null; openMeeting(readMeetForm()); }
 });
-document.addEventListener("input", (ev) => { if (ev.target.id === "askText") S.askDraft = ev.target.value; else if (ev.target.id === "askKind") S.askKind = ev.target.value; });
+document.addEventListener("input", (ev) => { if (ev.target.id === "askText") S.askDraft = ev.target.value; });
 document.addEventListener("submit", async (ev) => {
   const f = ev.target;
   if (f.id === "askForm") {
     ev.preventDefault();
     const v = ($("askText").value || "").trim(); if (!v) return;
-    S.asks = S.asks.concat([{ id: "a" + Date.now().toString(36), date: todayKey, kind: $("askKind").value || "Work", text: v.slice(0, 200), outcome: "waiting" }]).slice(-400);
-    S.askDraft = ""; renderToday(); saveAsks(); toast("Ask logged. Brave!");
+    S.asks = S.asks.concat([{ id: "a" + Date.now().toString(36), date: todayKey, text: v.slice(0, 200), outcome: "waiting" }]).slice(-400);
+    S.askDraft = ""; renderToday(); saveAsks(); toast("Saved. Go get it.");
     return;
   }
   if (f.id === "quickForm") {
