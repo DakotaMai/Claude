@@ -727,9 +727,14 @@ const planMins = (plan, t) => Number(plan && plan.mins && plan.mins[t.id]) || da
 const leftTag = (t, v) => { const left = taskLeft(t); return left > v ? `<span class="tag">${esc(fmtMins(left))} left in total</span>` : ""; };
 function aheadDays(n) { const out = [], d = new Date(todayKey + "T12:00:00"); while (out.length < n) { d.setDate(d.getDate() + 1); const k = ymd(d); if (d.getDay() % 6 && !offDay(k)) out.push(k); } return out; }
 const aheadOf = (id) => (S.ahead || []).find(d => d.ids.includes(id));
+// Each coming-up day saves through its own queue, and its live listener ignores the server copy until the
+// queue is empty, so a move or removal can't be overwritten by the old list mid-save (same guard as today's list).
+const aheadQueue = {}, aheadPending = {};
 function saveAhead(day) {
   if (!canSave()) return;
-  db.doc(P.plan(day.date)).set({ date: day.date, ids: day.ids.slice(), mins: Object.assign({}, day.mins || {}), lifeDone: (day.lifeDone || []).slice(), updatedAt: new Date().toISOString() }).catch(fail("save that day's list"));
+  const k = day.date, data = { date: k, ids: day.ids.slice(), mins: Object.assign({}, day.mins || {}), lifeDone: (day.lifeDone || []).slice(), updatedAt: new Date().toISOString() };
+  aheadPending[k] = (aheadPending[k] || 0) + 1;
+  aheadQueue[k] = (aheadQueue[k] || Promise.resolve()).then(() => db.doc(P.plan(k)).set(data)).catch(fail(`save ${dayLabel(k)}'s list`)).finally(() => { aheadPending[k]--; });
 }
 function moveTask(id, from, to) {
   // from/to: "today" or a date key from S.ahead
@@ -2621,8 +2626,9 @@ function subscribeDay() {
   S.ahead = aheadDays(10).map(k => ({ date: k, ids: [], mins: {}, lifeDone: [] }));
   S.ahead.forEach((day, i) => {
     unsub.ahead.push(db.doc(P.plan(day.date)).onSnapshot(snap => {
-      if (key !== todayKey || (snap.metadata && snap.metadata.hasPendingWrites)) return;
+      if (key !== todayKey || (snap.metadata && snap.metadata.hasPendingWrites) || aheadPending[day.date] > 0) return;
       const d = snap.exists ? snap.data() : null;
+      i = (S.ahead || []).findIndex(x => x.date === day.date); if (i < 0) return;
       S.ahead[i] = { date: day.date, ids: d && Array.isArray(d.ids) ? d.ids.slice() : [], mins: (d && d.mins) || {}, lifeDone: d && Array.isArray(d.lifeDone) ? d.lifeDone.slice() : [] };
       renderToday(); renderEverything();
     }, fail("load the next days' lists")));
