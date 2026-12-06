@@ -526,6 +526,7 @@ const P = {
   settings: () => `data/users/${S.uid}/settings`,
   timer: () => `data/users/${S.uid}/timer`,
   habits: () => `data/users/${S.uid}/habits`,
+  asks: () => `data/users/${S.uid}/asks`,
   declutter: () => `data/users/${S.uid}/declutter`,
   skinMasks: () => `data/users/${S.uid}/skin/masks`,
   skinLog: () => `data/users/${S.uid}/skin/log`,
@@ -1077,7 +1078,7 @@ function aheadHTML() {
 }
 /* ---------- morning dare and one bold ask (Viki, 6 Dec 2026) ---------- */
 // Say the dare once in the planning hour, then make one bold ask during the day: work, athlete life or brands.
-// Two ticks, no writing (no journal). Ticks live in the habits log under ids x-ask and x-capture.
+// Asks are logged with one line each; the training-capture tick lives in the habits log under id x-capture.
 const ASK_IDEAS = [
   ["Work", "Ask a happy client for a testimonial or an introduction."],
   ["Athlete", "Post today's session: 50, first Hyrox solo, the London countdown."],
@@ -1095,17 +1096,32 @@ const ASK_IDEAS = [
   ["Athlete", "Ask Alice what she'd like you to share about your training."],
   ["Life", "Ask for the upgrade: the better table, the room, the seat."]
 ];
+// Asks are logged in data/users/<id>/asks as { items:[{ id, date, kind, text, outcome: "waiting"|"yes"|"no" }] },
+// so Claude can read what's been asked and suggest the next ones (settings.askIdeas overrides the starter list).
+const ASK_KINDS = ["Work", "Athlete", "Brands", "Life"];
+S.asks = [];
+function saveAsks() { if (canSave()) db.doc(P.asks()).set({ items: S.asks }).catch(fail("save your ask")); }
 function dareHTML() {
   const ideas = Array.isArray(cfg().askIdeas) && cfg().askIdeas.length ? cfg().askIdeas : ASK_IDEAS;
-  const dayN = Math.floor(new Date(todayKey + "T12:00:00").getTime() / DAY);
-  const [kind, idea] = ideas[((dayN + (S.askShift || 0)) % ideas.length + ideas.length) % ideas.length];
-  const wk = weekDays(), n = (id) => wk.filter(d => habitDone(id, d)).length;
-  const tick = (id, label, target) => `<label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" data-act="habittoggle" data-id="${id}" ${habitDone(id, todayKey) ? "checked" : ""}> ${label} <span class="ctx">${n(id)}/${target} this week</span></label>`;
+  const dayN = Math.floor(new Date(todayKey + "T12:00:00").getTime() / DAY) + (S.askShift || 0) * 3;
+  // one idea per kind (Work, Athlete, Brands), rotating daily; "More ideas" moves each on
+  const pick = ["Work", "Athlete", "Brands"].map(k => { const l = ideas.filter(x => x[0] === k); return l.length ? [k, l[((dayN % l.length) + l.length) % l.length][1]] : null; }).filter(Boolean);
+  const wk = weekDays(), asksWk = S.asks.filter(a => wk.includes(a.date)), daysWk = new Set(asksWk.map(a => a.date)).size;
+  const yesWk = asksWk.filter(a => a.outcome === "yes").length;
+  const today = S.asks.filter(a => a.date === todayKey), waiting = S.asks.filter(a => a.date < todayKey && a.outcome === "waiting").slice(-4);
+  const out = (a) => `<span style="display:inline-flex;gap:4px;margin-left:6px">${["yes", "no", "waiting"].map(o => `<button type="button" class="btn btn-sm ${a.outcome === o ? "" : "btn-ghost"}" data-act="askout" data-id="${esc(a.id)}" data-v="${o}" aria-pressed="${a.outcome === o}">${o === "yes" ? "Yes" : o === "no" ? "No" : "Waiting"}</button>`).join("")}</span>`;
+  const row = (a, showDate) => `<li style="font-size:13px;display:flex;flex-wrap:wrap;align-items:center;gap:4px"><span class="tag">${esc(a.kind)}</span>${showDate ? `<span class="ctx">${esc(new Date(a.date + "T12:00:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }))}</span>` : ""}<span>${esc(a.text)}</span>${out(a)}</li>`;
+  const capOn = habitDone("x-capture", todayKey), capN = wk.filter(d => habitDone("x-capture", d)).length;
   return `<div class="life" aria-label="Today's dare" style="margin-bottom:10px">
-    <div class="life-h"><h3>Today's dare</h3></div>
+    <div class="life-h"><h3>Today's dare</h3><span class="ctx">${daysWk}/5 days with an ask this week${yesWk ? ` · ${yesWk} yes` : ""}</span></div>
     <div style="font-size:13.5px"><i>“Universe, I dare you to make something so ridiculously wonderful happen today that I question whether I'm living in a Disney film.”</i></div>
-    <div style="font-size:13px"><b>One bold ask</b> <span class="tag">${esc(kind)}</span> ${esc(idea)} <button class="btn btn-sm btn-ghost" type="button" data-act="asknext">Another idea</button></div>
-    <div style="display:flex;gap:16px;flex-wrap:wrap">${tick("x-ask", "Bold ask made", 5)}${tick("x-capture", "Training captured (photo, clip or post)", 3)}</div>
+    <div style="font-size:13px"><b>One bold ask.</b> Pick one or write your own:</div>
+    <ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px">${pick.map(([k, t]) => `<li><button type="button" class="btn btn-sm btn-ghost" style="text-align:left;white-space:normal;height:auto" data-act="askuse" data-k="${esc(k)}" data-t="${esc(t)}"><span class="tag">${esc(k)}</span> ${esc(t)}</button></li>`).join("")}</ul>
+    <div><button class="btn btn-sm btn-ghost" type="button" data-act="asknext">More ideas</button></div>
+    <form class="quick" id="askForm"><input id="askText" placeholder="What did you ask, and who?" aria-label="What you asked" autocomplete="off" maxlength="200" value="${esc(S.askDraft || "")}"><select id="askKind" aria-label="Kind of ask">${ASK_KINDS.map(k => `<option${k === (S.askKind || "Work") ? " selected" : ""}>${k}</option>`).join("")}</select><button class="btn btn-sm" type="submit">Log it</button></form>
+    ${today.length ? `<div class="ctx">Today</div><ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px">${today.map(a => row(a, false)).join("")}</ul>` : ""}
+    ${waiting.length ? `<div class="ctx">Still waiting to hear</div><ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px">${waiting.map(a => row(a, true)).join("")}</ul>` : ""}
+    <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" data-act="habittoggle" data-id="x-capture" ${capOn ? "checked" : ""}> Training captured (photo, clip or post) <span class="ctx">${capN}/3 this week</span></label>
   </div>`;
 }
 function renderToday() {
@@ -2416,6 +2432,8 @@ document.addEventListener("click", async (ev) => {
     case "calpick": { const e = S.cal && S.cal.events[i]; if (!e) break; const cur = readMeetForm(); openMeeting({ title: e.title, client: e.client || cur.client, project: e.project || "", date: S.cal.date, start: e.start, mins: e.mins, calEventId: e.id }); break; }
     case "timelog": openTimeLog(); break;
     case "asknext": S.askShift = (S.askShift || 0) + 1; renderToday(); break;
+    case "askuse": { S.askDraft = el.dataset.t; S.askKind = el.dataset.k; renderToday(); const i = $("askText"); if (i) { i.focus(); i.select(); } break; }
+    case "askout": { const a = S.asks.find(x => x.id === el.dataset.id); if (a) { a.outcome = el.dataset.v; S.asks = S.asks.slice(); renderToday(); saveAsks(); } break; }
     case "calretry": S.train = null; S.day = null; renderToday(); loadTraining(); break;
     case "report": case "repmonth": openReport(el.dataset.client, el.dataset.month); break;
     case "repcopy": { const t = S.report && S.report.text; if (!t) break; try { await navigator.clipboard.writeText(t); toast("Copied. Paste it into your email."); } catch (e) { const d = document.querySelector(".drawer details"); if (d) { d.open = true; const ta = d.querySelector("textarea"); ta.focus(); ta.select(); } toast("Couldn't copy automatically. The text is selected below."); } break; }
@@ -2468,8 +2486,16 @@ document.addEventListener("change", (ev) => {
   else if (el.dataset.act === "clientpick") { const dl = $("projList"); if (dl) dl.outerHTML = projectList(el.value); }
   else if (el.dataset.act === "meetdate") { S.cal = null; openMeeting(readMeetForm()); }
 });
+document.addEventListener("input", (ev) => { if (ev.target.id === "askText") S.askDraft = ev.target.value; else if (ev.target.id === "askKind") S.askKind = ev.target.value; });
 document.addEventListener("submit", async (ev) => {
   const f = ev.target;
+  if (f.id === "askForm") {
+    ev.preventDefault();
+    const v = ($("askText").value || "").trim(); if (!v) return;
+    S.asks = S.asks.concat([{ id: "a" + Date.now().toString(36), date: todayKey, kind: $("askKind").value || "Work", text: v.slice(0, 200), outcome: "waiting" }]).slice(-400);
+    S.askDraft = ""; renderToday(); saveAsks(); toast("Ask logged. Brave!");
+    return;
+  }
   if (f.id === "quickForm") {
     ev.preventDefault();
     const v = ($("quickInput").value || "").trim(); if (!v) return;
@@ -2722,6 +2748,7 @@ renderAll();
       declFirst = false;
     }, () => {});
     db.doc(P.habits()).onSnapshot(snap => { const d = snap.exists ? snap.data() : null; S.habitLog = (d && d.log) || {}; renderToday(); }, () => {});
+    db.doc(P.asks()).onSnapshot(snap => { const d = snap.exists ? snap.data() : null; S.asks = (d && Array.isArray(d.items)) ? d.items : []; if (!(document.activeElement && document.activeElement.id === "askText")) renderToday(); }, () => {});
     subscribeMonth();
     subscribeDay();
   }
