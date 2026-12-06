@@ -1075,6 +1075,39 @@ function aheadHTML() {
   }).join("");
   return `<section class="ahead" aria-label="Coming up"><h3>Coming up</h3><div class="ahead-grid">${cards}</div></section>`;
 }
+/* ---------- morning dare and one bold ask (Viki, 6 Dec 2026) ---------- */
+// Say the dare once in the planning hour, then make one bold ask during the day: work, athlete life or brands.
+// Two ticks, no writing (no journal). Ticks live in the habits log under ids x-ask and x-capture.
+const ASK_IDEAS = [
+  ["Work", "Ask a happy client for a testimonial or an introduction."],
+  ["Athlete", "Post today's session: 50, first Hyrox solo, the London countdown."],
+  ["Brands", "DM a brand you already use (trainers, creatine, kit): your story in three lines, and ask about ambassadors or gifting."],
+  ["Work", "Email a past client: you've got room coming up, is anything on their list?"],
+  ["Athlete", "Ask someone at the gym to film your sled push or wall balls."],
+  ["Brands", "Ask a menopause or women's health brand whether they work with 50+ athletes."],
+  ["Work", "Ask Lee who else could use a hub like the ones you built for his clients."],
+  ["Athlete", "DM a masters Hyrox athlete you admire and ask them one question."],
+  ["Brands", "Ask a local physio or sports massage clinic about a content swap."],
+  ["Work", "Pitch the bigger version of something a client has already asked for."],
+  ["Athlete", "Ask your Hyrox gym if they'd share your road to a first solo at 50."],
+  ["Brands", "Ask Hyrox or your gym about ambassador or community programmes."],
+  ["Work", "Ask to speak on a podcast or at a local business group."],
+  ["Athlete", "Ask Alice what she'd like you to share about your training."],
+  ["Life", "Ask for the upgrade: the better table, the room, the seat."]
+];
+function dareHTML() {
+  const ideas = Array.isArray(cfg().askIdeas) && cfg().askIdeas.length ? cfg().askIdeas : ASK_IDEAS;
+  const dayN = Math.floor(new Date(todayKey + "T12:00:00").getTime() / DAY);
+  const [kind, idea] = ideas[((dayN + (S.askShift || 0)) % ideas.length + ideas.length) % ideas.length];
+  const wk = weekDays(), n = (id) => wk.filter(d => habitDone(id, d)).length;
+  const tick = (id, label, target) => `<label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" data-act="habittoggle" data-id="${id}" ${habitDone(id, todayKey) ? "checked" : ""}> ${label} <span class="ctx">${n(id)}/${target} this week</span></label>`;
+  return `<div class="life" aria-label="Today's dare" style="margin-bottom:10px">
+    <div class="life-h"><h3>Today's dare</h3></div>
+    <div style="font-size:13.5px"><i>“Universe, I dare you to make something so ridiculously wonderful happen today that I question whether I'm living in a Disney film.”</i></div>
+    <div style="font-size:13px"><b>One bold ask</b> <span class="tag">${esc(kind)}</span> ${esc(idea)} <button class="btn btn-sm btn-ghost" type="button" data-act="asknext">Another idea</button></div>
+    <div style="display:flex;gap:16px;flex-wrap:wrap">${tick("x-ask", "Bold ask made", 5)}${tick("x-capture", "Training captured (photo, clip or post)", 3)}</div>
+  </div>`;
+}
 function renderToday() {
   const host = $("today"); const c = cfg();
   const planTasks = S.plan.ids.map(id => getTask(id)).filter(Boolean);
@@ -1126,7 +1159,7 @@ function renderToday() {
       ${over ? `<div class="ctx" style="color:var(--crit)">${fmtMins(total - avail)} over. Items after the yellow line won't fit.</div>` : ""}
     </div>`;
   host.innerHTML = `
-    ${carry}
+    ${dareHTML()}${carry}
     ${rows ? `<ol class="plan">${rows}</ol>` : `<div class="empty-today">Pick tasks from your lanes with <b>+ Today</b>, tick several and add them together, or drag them here.<br>Aim for about ${fmtMins(avail)} of work.</div>`}
     <form class="quick" id="quickForm"><input id="quickInput" placeholder="Add a new task to today" aria-label="New task for today" autocomplete="off"><select id="quickClient" aria-label="Client">${clientOptions("Unsorted")}</select><button class="btn" type="submit">Add</button></form>
     ${aheadHTML()}`;
@@ -2382,6 +2415,7 @@ document.addEventListener("click", async (ev) => {
     case "medit": { const x = meetingById(id); if (x) openMeeting({ title: x.title, client: x.client || "Unsorted", project: x.project || "", date: todayKey, start: x.start, mins: x.mins, calEventId: x.id }); break; }
     case "calpick": { const e = S.cal && S.cal.events[i]; if (!e) break; const cur = readMeetForm(); openMeeting({ title: e.title, client: e.client || cur.client, project: e.project || "", date: S.cal.date, start: e.start, mins: e.mins, calEventId: e.id }); break; }
     case "timelog": openTimeLog(); break;
+    case "asknext": S.askShift = (S.askShift || 0) + 1; renderToday(); break;
     case "calretry": S.train = null; S.day = null; renderToday(); loadTraining(); break;
     case "report": case "repmonth": openReport(el.dataset.client, el.dataset.month); break;
     case "repcopy": { const t = S.report && S.report.text; if (!t) break; try { await navigator.clipboard.writeText(t); toast("Copied. Paste it into your email."); } catch (e) { const d = document.querySelector(".drawer details"); if (d) { d.open = true; const ta = d.querySelector("textarea"); ta.focus(); ta.select(); } toast("Couldn't copy automatically. The text is selected below."); } break; }
