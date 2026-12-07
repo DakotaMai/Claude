@@ -3463,25 +3463,29 @@ async function boot(){
 /* ---------- today's routine on the Plan tab: HRT, supplements, bleeding, and a fuel nudge ---------- */
 // Viki (5 Dec 2026): the daily check-in (mood, energy, symptoms) is dropped; she keeps the routine ticks.
 // Same d_<date> doc as before, so history and the Body tab's cycle context (bleeds) keep working.
+// Viki (7 Dec 2026): pills, patch and supplements are taken at bedtime, so those ticks are for LAST NIGHT
+// (saved on yesterday's doc). Bleeding stays on today.
+const pillDay = () => addDays(todayKey(), -1);
 function renderPrompt(){
   const host = document.getElementById("ckPrompt"); if (!host) return;
   if (!S.loaded || S.noDb) { host.innerHTML = ""; return; }
   if (host.contains(document.activeElement) && document.activeElement.type === "checkbox") { /* re-render is fine for checkboxes */ }
-  const d = todayKey(), x = S.days[d] || {}, c = cfg(), supps = c.supps || [], due = patchDue(d);
-  const sOn = supps.filter(n => x.supps && x.supps[n]).length;
-  const total = 1 + (due ? 1 : 0) + supps.length, done = (x.prog ? 1 : 0) + (due && x.patch ? 1 : 0) + sOn;
+  const d = todayKey(), x = S.days[d] || {}, c = cfg(), supps = c.supps || [];
+  const y = pillDay(), xy = S.days[y] || {}, due = patchDue(y), night = new Date(y + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short" }) + " night";
+  const sOn = supps.filter(n => xy.supps && xy.supps[n]).length;
+  const total = 1 + (due ? 1 : 0) + supps.length, done = (xy.prog ? 1 : 0) + (due && xy.patch ? 1 : 0) + sOn;
   const fl = window.TDfuelLine ? window.TDfuelLine() : null;
   const fuel = fl ? `<div class="pqrow"><span>Fuel today</span><div class="pqb" style="align-items:center"><span class="small">${fl}</span><button type="button" class="lane-link" data-pq="fuel">Open Fuel</button></div></div>` : "";
   if (done === total && !S.pqOpen) {
-    host.innerHTML = `<section class="pq" aria-label="Today's routine"><div class="pqh"><b>Routine</b><span class="small muted">All done today${(x.bleed || 0) > 0 ? " · bleeding: " + esc(BLEED[x.bleed].toLowerCase()) : ""}</span><button type="button" class="lane-link" data-pq="open">Show</button></div>${fuel}</section>`;
+    host.innerHTML = `<section class="pq" aria-label="Today's routine"><div class="pqh"><b>Routine</b><span class="small muted">Last night's all done${(x.bleed || 0) > 0 ? " · bleeding: " + esc(BLEED[x.bleed].toLowerCase()) : ""}</span><button type="button" class="lane-link" data-pq="open">Show</button></div>${fuel}</section>`;
     return;
   }
   const chk = (attrs, on, label) => `<label class="pqc"><input type="checkbox" ${attrs}${on ? " checked" : ""}> ${label}</label>`;
   host.innerHTML = `<section class="pq" aria-label="Today's routine">
-    <div class="pqh"><b>Routine</b><span class="small muted">${done} of ${total} done today</span>${done === total ? `<button type="button" class="lane-link" data-pq="close">Hide</button>` : ""}</div>
-    <div class="pqrow"><span>HRT</span><div class="pqb">${chk('data-pq="flag" data-k="prog"', x.prog, esc(c.prog))}${due ? chk('data-pq="flag" data-k="patch"', x.patch, "<b>Patch change today</b>") : `<span class="small muted">Next patch ${esc(dateLabel(nextPatch(addDays(d, 1)) || d))}</span>`}</div></div>
-    ${supps.length ? `<div class="pqrow"><span>Supplements</span><div class="pqb">${supps.map(n => chk(`data-pq="supp" data-n="${esc(n)}"`, x.supps && x.supps[n], esc(n))).join("")}${supps.length > 1 ? chk('data-pq="supps"', sOn === supps.length, "<i>all</i>") : ""}</div></div>` : ""}
-    <div class="pqrow"><span>Bleeding</span><div class="pqb">${BLEED.map((b, i) => `<button type="button" data-pq="bleed" data-v="${i}" aria-pressed="${(x.bleed || 0) === i}">${b}</button>`).join("")}</div></div>
+    <div class="pqh"><b>Routine</b><span class="small muted">Last night (${esc(night)}): ${done} of ${total} taken</span>${done === total ? `<button type="button" class="lane-link" data-pq="close">Hide</button>` : ""}</div>
+    <div class="pqrow"><span>HRT</span><div class="pqb">${chk('data-pq="flag" data-k="prog"', xy.prog, esc(c.prog))}${due ? chk('data-pq="flag" data-k="patch"', xy.patch, "<b>Patch changed</b>") : `<span class="small muted">Next patch ${esc(dateLabel(nextPatch(d) || d))} night</span>`}</div></div>
+    ${supps.length ? `<div class="pqrow"><span>Supplements</span><div class="pqb">${supps.map(n => chk(`data-pq="supp" data-n="${esc(n)}"`, xy.supps && xy.supps[n], esc(n))).join("")}${supps.length > 1 ? chk('data-pq="supps"', sOn === supps.length, "<i>all</i>") : ""}</div></div>` : ""}
+    <div class="pqrow"><span>Bleeding today</span><div class="pqb">${BLEED.map((b, i) => `<button type="button" data-pq="bleed" data-v="${i}" aria-pressed="${(x.bleed || 0) === i}">${b}</button>`).join("")}</div></div>
     ${fuel}</section>`;
 }
 document.addEventListener("click", (e) => {
@@ -3494,7 +3498,7 @@ document.addEventListener("click", (e) => {
 });
 document.addEventListener("change", (e) => {
   const el = e.target.closest && e.target.closest("#ckPrompt input[data-pq]"); if (!el) return;
-  const a = el.dataset.pq, on = el.checked, d = todayKey();
+  const a = el.dataset.pq, on = el.checked, d = pillDay();
   if (a === "supps") { const list = cfg().supps || []; edit(d, x => { if (on) { x.supps = {}; list.forEach(n => { x.supps[n] = true; }); } else delete x.supps; }, true); }
   else if (a === "supp") { const n = el.dataset.n; edit(d, x => { x.supps = x.supps || {}; if (on) x.supps[n] = true; else delete x.supps[n]; if (!Object.keys(x.supps).length) delete x.supps; }, true); }
   else if (a === "flag") { const k = el.dataset.k; edit(d, x => { if (on) x[k] = true; else delete x[k]; }, true); }
