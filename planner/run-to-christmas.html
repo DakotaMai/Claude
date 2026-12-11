@@ -1,0 +1,208 @@
+<title>Run to Christmas</title>
+<meta name="claude:search" content="A day-by-day work plan for the last eight working days before Christmas. Each day is a stacked bar of planned hours by type of work against a normal working day, followed by a timetable of blocks, a table of December hours by client and a short list of things to confirm. Looks like a printed Swiss timetable.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work
+   IDEA a printed timetable for the run-in to the holiday: eight departures, each with its stops
+   PICTURE eight day bars, stacked by kind of work, against a 5.5h working-day line
+   COLOUR white, black, signal red for Leighton, two greys and a blue for the rest
+   TYPE Archivo wide 800 for titles and times + Archivo text
+   LAYOUT title and three figures across the top, day bars full width, then timetable in two columns, then the client table */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#666,#a3a3a3);--rule:light-dark(#111,#f2f2f2);--line:light-dark(#ddd,#2c2c2c);--lv:#e4002b;--cl:light-dark(#1f4fd6,#6d93ff);--mt:light-dark(#111,#e9e9e9);--ad:light-dark(#b9b9b9,#5a5a5a);--soft:light-dark(#f4f4f4,#1a1a1a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(24px,3.5vw,52px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-stretch:112%;font-weight:800;font-size:clamp(32px,4.6vw,50px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px}
+h2{font-stretch:112%;font-weight:800;font-size:24px;line-height:1.1;letter-spacing:-.01em;margin:0 0 14px}
+.lede{max-width:62ch;margin:0;color:var(--ink)}
+.top{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:32px;align-items:end;border-top:6px solid var(--rule);padding-top:18px}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.fig b{display:block;font-stretch:112%;font-weight:800;font-size:clamp(30px,3.6vw,44px);line-height:1;white-space:nowrap}
+.fig span{font-size:14px;color:var(--mute)}
+.key{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;margin:22px 0 10px}
+.key i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px}
+.days{display:grid;gap:6px}
+.drow{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.4em;gap:12px;align-items:center}
+.dname{font-weight:700;white-space:nowrap}
+.dname small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.track{position:relative;height:34px;background:var(--soft)}
+.seg{position:absolute;top:0;bottom:0;border-right:2px solid var(--bg)}
+.cap{position:absolute;top:-4px;bottom:-4px;border-left:2px dashed var(--ink)}
+.dtot{font-weight:700;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.capnote{font-size:13px;color:var(--mute);margin:8px 0 0 calc(7.5em + 12px)}
+.tt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 40px}
+.day{border-top:3px solid var(--rule);padding-top:10px}
+.day h3{font-stretch:112%;font-weight:800;font-size:20px;margin:0;display:flex;justify-content:space-between;gap:12px}
+.day h3 span{font-weight:700;font-size:16px;white-space:nowrap}
+.day .tag{font-size:14px;color:var(--mute);margin:2px 0 8px}
+.item{display:grid;grid-template-columns:3.6em 10px minmax(0,1fr) auto;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);align-items:baseline}
+.item .t{font-stretch:112%;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.item .c{width:10px;height:10px;align-self:center}
+.item .h{color:var(--mute);font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.item .n{display:block;font-size:14px;color:var(--mute)}
+.item.off{color:var(--mute)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+thead th{border-bottom:2px solid var(--rule);font-size:14px;font-weight:700}
+tfoot td{border-top:2px solid var(--rule);font-weight:700;border-bottom:0}
+td.note{white-space:normal;text-align:left;color:var(--mute);font-size:14px}
+.over{color:var(--lv);font-weight:700}
+.two{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:40px}
+.check{margin:0;padding:0;list-style:none}
+.check li{padding:10px 0 10px 28px;border-bottom:1px solid var(--line);position:relative}
+.check li::before{content:"";position:absolute;left:0;top:15px;width:14px;height:14px;border:2px solid var(--ink)}
+.check b{font-weight:700}
+.foot{font-size:13px;color:var(--mute);margin-top:18px}
+@media(max-width:900px){.top,.two{grid-template-columns:minmax(0,1fr);gap:22px}}
+@media(max-width:720px){.tt{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.drow{grid-template-columns:4.6em minmax(0,1fr) 3em;gap:8px}.dname small{display:none}.capnote{margin-left:0}table{font-size:13px}th,td{padding:7px 5px}.hide-s{display:none}}
+</style>
+
+<div class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1>8 working days left, and Leighton gets most of them</h1>
+      <p class="lede">From Mon 14 to Wed 23 Dec, with the 24th off. After the visits, calls and fixed jobs, about 23 hours are left for Leighton. That puts Leighton at roughly 35h for December, under the 40h aim, with room for Mike's ad hoc requests.</p>
+    </div>
+    <div class="figs">
+      <div class="fig"><b>8</b><span>working days</span></div>
+      <div class="fig"><b id="fTot">46h</b><span>planned</span></div>
+      <div class="fig"><b id="fLv">23h</b><span>for Leighton</span></div>
+    </div>
+  </div>
+  <div class="key" id="key"></div>
+  <div class="days" id="days"></div>
+  <p class="capnote">Dashed line: a normal 5.5h day (12:00–17:30 after training).</p>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap">
+  <h2>Day by day</h2>
+  <div class="tt" id="tt"></div>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap two">
+  <div>
+    <h2>December by client</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Client</th><th>Logged to 11 Dec</th><th>Planned</th><th>December</th><th class="hide-s">Budget</th></tr></thead>
+      <tbody id="cl"></tbody>
+      <tfoot><tr><td>Total</td><td id="tL"></td><td id="tP"></td><td id="tD"></td><td class="hide-s"></td></tr></tfoot>
+    </table></div>
+  </div>
+  <div>
+    <h2>To confirm</h2>
+    <ul class="check">
+      <li><b>Vicki Handley visit, Mon 11:00–14:00</b> is still marked TBC. If it goes ahead, send the Tractair video and handbook before you leave, since they're due by 2:30.</li>
+      <li><b>Vicki's content planning, Wed 10:00</b> sits in your training slot. Move one of them.</li>
+      <li><b>Michelle's handover, Fri 18 at 1pm</b> (the Robin Hood) isn't on your calendar yet.</li>
+      <li><b>Joe's Prosperity copy</b> is due early next week. If it's late, the segmentation moves from Tuesday to Thursday.</li>
+      <li><b>Quiet week from Mike?</b> Wed 23 afternoon is the easiest half day to give back.</li>
+    </ul>
+  </div>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap"><p class="foot">Made on Fri 11 Dec from the Morning Desk's logged time, budgets, open tasks and your calendar. It's a plan to work from, not a live view: Morning Desk stays the record.</p></div></div>
+
+<script>
+{
+const K={lv:["Leighton","var(--lv)"],cl:["Other client work","var(--cl)"],mt:["Visits and calls","var(--mt)"],ad:["Planning, admin and biz dev","var(--ad)"]};
+const D=[
+ {d:"Mon 14",s:"Build day, no training",tag:"Nat at 9:45, Vicki's visit, Tractair pack due 2:30",i:[
+  ["08:45","cl","Tractair: finish the video and handbook, send before you leave",2],
+  ["09:45","ad","Nat co-working",.25],
+  ["11:00","mt","Vicki Handley visit (TBC)",3],
+  ["14:30","lv","Leighton",1.5],
+  ["16:00","ad","Planning",.5]]},
+ {d:"Tue 15",s:"Call day",tag:"Training 9–12",i:[
+  ["12:00","ad","Planning",.5],
+  ["12:30","mt","Lee catch-up (Authentic)",.75],
+  ["13:15","cl","Anchor Point December block",1],
+  ["14:15","ad","Vertebrae: send Sam the second invoice",.25],
+  ["14:30","cl","Prosperity: segmentation for the first send (once Joe's copy is in)",1],
+  ["15:30","lv","Leighton",2]]},
+ {d:"Wed 16",s:"Build day",tag:"Run club 6:15pm",i:[
+  ["10:00","mt","Vicki Handley content planning (clashes with training)",1],
+  ["12:00","ad","Planning",.5],
+  ["12:30","cl","Vicki: finish the landing page and subdomain",1],
+  ["13:30","ad","Biz dev: fill February (due Fri)",1],
+  ["14:30","lv","Leighton",3]]},
+ {d:"Thu 17",s:"Call day",tag:"Training 9–12",i:[
+  ["12:00","ad","Planning",.5],
+  ["12:30","cl","GOAT: John's strategy hours",2],
+  ["14:30","cl","Michelle: import part 2 of her data",.5],
+  ["15:00","cl","Civic: upload Caroline's contacts",.75],
+  ["15:45","lv","Leighton",1.75]]},
+ {d:"Fri 18",s:"Build day",tag:"Prosperity first send goes out",i:[
+  ["12:00","ad","Planning",.5],
+  ["12:30","mt","Michelle handover, 1pm at the Robin Hood, with travel",1.5],
+  ["14:00","cl","Prosperity: check Scott and Andrew's build, first send",1],
+  ["15:00","lv","Leighton",2.5]]},
+ {d:"Mon 21",s:"Build day",tag:"Nat 9:45, chiro 10:00",i:[
+  ["09:45","ad","Nat co-working",.25],
+  ["10:00","off","Chiro",0],
+  ["12:00","ad","Planning",.5],
+  ["12:30","cl","Doorfit: link GHL back to Google (if access is in)",.5],
+  ["13:00","lv","Leighton",4.5]]},
+ {d:"Tue 22",s:"Call day",tag:"Training 9–12",i:[
+  ["12:00","ad","Planning",.5],
+  ["12:30","ad","Biz dev: February follow-ups",.5],
+  ["13:00","lv","Leighton",4.5]]},
+ {d:"Wed 23",s:"Last working day",tag:"Nails at 2pm",i:[
+  ["12:00","ad","Planning and month-end invoices (Leighton, Authentic, GOAT, Prosperity)",1.5],
+  ["13:30","lv","Leighton",.5],
+  ["14:00","off","Nails",0],
+  ["14:30","lv","Leighton, wrap up before the break",2.5]]}
+];
+const C=[
+ ["Leighton Vans",11.83,"lv","40h aim"],
+ ["Authentic (Lee)",7.63,"Authentic","14h"],
+ ["Tractair",5.08,"Tractair",""],
+ ["Vicki Handley",.33,"Vicki","ad hoc"],
+ ["Goat (John Mckie)",4.08,"GOAT","8h max"],
+ ["Prosperity Wealth",3,"Prosperity","9.5h max"],
+ ["Michelle Mills-Porter",2.92,"Michelle","4h project"],
+ ["Accentuate",9.92,null,"7h"],
+ ["Vertebrae Social",2.92,null,"2.9h"],
+ ["Ember & admin",9.67,"admin",""]
+];
+const f=h=>{const m=Math.round(h*60);return m<60?m+"m":Math.floor(m/60)+"h"+(m%60?String(m%60).padStart(2,"0"):"")};
+const n1=h=>(Math.round(h*10)/10).toFixed(1);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const max=Math.max(...D.map(d=>d.i.reduce((a,x)=>a+x[3],0)));
+const scale=Math.max(max,7.5);
+document.getElementById("key").innerHTML=Object.values(K).map(k=>`<span><i style="background:${k[1]}"></i>${k[0]}</span>`).join("");
+let tot=0,lv=0;
+document.getElementById("days").innerHTML=D.map(d=>{
+ const by={lv:0,cl:0,mt:0,ad:0};d.i.forEach(x=>{if(by[x[1]]!=null)by[x[1]]+=x[3]});
+ const t=by.lv+by.cl+by.mt+by.ad;tot+=t;lv+=by.lv;let x=0;
+ const segs=["lv","cl","mt","ad"].filter(k=>by[k]).map(k=>{const w=by[k]/scale*100,s=`<span class="seg" style="left:${x}%;width:${w}%;background:${K[k][1]}" title="${K[k][0]}: ${f(by[k])}"></span>`;x+=w;return s}).join("");
+ return `<div class="drow"><div class="dname">${esc(d.d)}<small>${esc(d.s)}</small></div><div class="track">${segs}<span class="cap" style="left:${5.5/scale*100}%"></span></div><div class="dtot">${f(t)}</div></div>`;
+}).join("");
+document.getElementById("fTot").textContent=Math.round(tot)+"h";
+document.getElementById("fLv").textContent=Math.round(lv)+"h";
+document.getElementById("tt").innerHTML=D.map(d=>{
+ const t=d.i.reduce((a,x)=>a+x[3],0);
+ return `<div class="day"><h3>${esc(d.d)}<span>${f(t)}</span></h3><div class="tag">${esc(d.s)}. ${esc(d.tag)}</div>${d.i.map(x=>`<div class="item${x[1]==="off"?" off":""}"><span class="t">${x[0]}</span><span class="c" style="background:${K[x[1]]?K[x[1]][1]:"transparent"}"></span><span>${esc(x[2])}</span><span class="h">${x[3]?f(x[3]):"personal"}</span></div>`).join("")}</div>`;
+}).join("");
+const P={lv:0,Authentic:0,Tractair:0,Vicki:0,GOAT:0,Prosperity:0,Michelle:0,admin:0};
+D.forEach(d=>d.i.forEach(([,k,l,h])=>{
+ if(k==="lv")P.lv+=h;else if(k==="ad")P.admin+=h;else if(k==="off")return;
+ else{const m=/Anchor|Lee|Civic|Doorfit/.test(l)?"Authentic":/Tractair/.test(l)?"Tractair":/Vicki/.test(l)?"Vicki":/GOAT/.test(l)?"GOAT":/Prosperity/.test(l)?"Prosperity":/Michelle/.test(l)?"Michelle":null;if(m)P[m]+=h}
+}));
+let L=0,PP=0;
+document.getElementById("cl").innerHTML=C.map(([name,log,k,bud])=>{
+ const p=k?P[k]:0;L+=log;PP+=p;const dec=log+p;const lim=parseFloat(bud);const over=lim&&dec>lim+.05&&!/aim/.test(bud);
+ return `<tr><td>${esc(name)}</td><td>${n1(log)}</td><td>${p?n1(p):"–"}</td><td class="${over?"over":""}">${n1(dec)}</td><td class="hide-s">${esc(bud)||"–"}</td></tr>`;
+}).join("");
+document.getElementById("tL").textContent=n1(L);
+document.getElementById("tP").textContent=n1(PP);
+document.getElementById("tD").textContent=n1(L+PP);
+}
+</script>
