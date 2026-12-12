@@ -57,6 +57,7 @@ button:hover{background:var(--soft)}
 details{margin-top:26px;border-top:1px solid var(--line);padding-top:14px}
 summary{font-weight:800;font-size:18px;cursor:pointer}
 textarea{width:100%;min-height:220px;font:15px/1.6 Figtree,sans-serif;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);margin:10px 0}
+.sync{color:var(--mute);margin-right:auto}
 .hint{font-size:14px;color:var(--mute)}
 @media(max-width:760px){.top{grid-template-columns:minmax(0,1fr);gap:16px}.blk em{display:none}.row{grid-template-columns:3.6em 26px minmax(0,1fr) auto;gap:10px}.row .t{font-size:17px}}
 </style>
@@ -71,7 +72,7 @@ textarea{width:100%;min-height:220px;font:15px/1.6 Figtree,sans-serif;padding:10
   </div>
   <div class="strip" id="strip"></div>
   <div class="ticks" id="ticks"></div>
-  <div class="key"><span><i style="background:var(--job)"></i>Job</span><span><i style="background:var(--brk)"></i>Brew, knit or read</span><span><i style="background:var(--out)"></i>Out</span></div>
+  <div class="key"><span class="sync" id="sync">Saved on this device</span><span><i style="background:var(--job)"></i>Job</span><span><i style="background:var(--brk)"></i>Brew, knit or read</span><span><i style="background:var(--out)"></i>Out</span></div>
 </div></div>
 
 <div class="band" style="padding-top:0"><div class="wrap">
@@ -115,9 +116,40 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"
 const parse=t=>t.split("\n").map(l=>l.split("|").map(x=>x.trim())).filter(p=>p[0]).map(p=>({name:p[0],mins:Math.max(5,parseInt(p[1])||20),note:p[2]||""}));
 let jobsText=store.get("sr.jobs",DEF);
 const opts=store.get("sr.opts",{});
-["st","lv","bk","ow"].forEach(k=>{if(opts[k])$(k).value=opts[k]});
+const applyOpts=()=>["st","lv","bk","ow"].forEach(k=>{if(opts[k]&&document.activeElement!==$(k))$(k).value=opts[k]});
+applyOpts();
 $("jobs").value=jobsText;
 let ticks=store.get("sr.ticks."+today(),{});
+// Sync across devices: the artifact database, in this person's private area. localStorage stays as an offline copy.
+let setDoc=null,dayDoc=null,dayKey=today(),daySub=null;
+const sync=$("sync");
+const saveSet=async()=>{store.set("sr.jobs",jobsText);store.set("sr.opts",opts);if(setDoc)try{await setDoc.set({jobs:jobsText,opts:{...opts},ts:Date.now()})}catch(e){sync.textContent="Couldn't save to your other devices just now"}};
+const saveDay=async()=>{store.set("sr.ticks."+dayKey,ticks);if(dayDoc)try{await dayDoc.set({date:dayKey,ticks:{...ticks},ts:Date.now()})}catch(e){sync.textContent="Couldn't save to your other devices just now"}};
+function watchDay(db,uid){
+  if(daySub)daySub();dayKey=today();
+  dayDoc=db.doc("data/users/"+uid+"/day-"+dayKey);
+  daySub=dayDoc.onSnapshot(s=>{if(s.exists){ticks={...(s.data().ticks||{})};store.set("sr.ticks."+dayKey,ticks);render()}},()=>{});
+}
+(async()=>{
+  try{
+    const db=await claude.use("db"),user=await claude.use("user");
+    const uid=user&&await user.id();
+    if(!db||!uid){sync.textContent="Saved on this device only";return}
+    sync.textContent="Syncing…";
+    const tmo=setTimeout(()=>{sync.textContent="Can't reach your saved copy yet; using this device's"},10000);
+    setDoc=db.doc("data/users/"+uid+"/saturday");
+    setDoc.onSnapshot(s=>{
+      if(!s.metadata.fromCache){clearTimeout(tmo);sync.textContent="Synced across your devices"}
+      if(!s.exists)return;
+      const d=s.data();
+      if(typeof d.jobs==="string"){jobsText=d.jobs;if(document.activeElement!==$("jobs"))$("jobs").value=jobsText;store.set("sr.jobs",jobsText)}
+      if(d.opts){Object.assign(opts,d.opts);applyOpts();store.set("sr.opts",opts)}
+      render();
+    },()=>{clearTimeout(tmo);sync.textContent="Saved on this device only"});
+    watchDay(db,uid);
+    setInterval(()=>{if(today()!==dayKey){ticks=store.get("sr.ticks."+today(),{});watchDay(db,uid);render()}},60000);
+  }catch(e){sync.textContent="Saved on this device only"}
+})();
 
 function plan(){
   const jobs=parse(jobsText),st=toM($("st").value||"10:15"),lv=toM($("lv").value||"12:45"),bk=toM($("bk").value||"15:00");
@@ -155,11 +187,11 @@ function render(){
     return `<div class="row ${x.kind}${isCur?" cur":""}${done?" done":""}"><span class="t">${fmt(x.start)}</span>${box}<label class="what" ${x.kind==="job"?`for="c_${x.id}"`:""}>${esc(x.name)}${x.note?`<small>${esc(x.note)}</small>`:""}</label><span class="m">${x.kind==="out"?"until "+fmt(x.start+x.mins):x.mins+" min"}</span></div>`;
   }).join("");
 }
-$("list").addEventListener("change",e=>{const id=e.target.dataset.id;if(!id)return;ticks[id]=e.target.checked;store.set("sr.ticks."+today(),ticks);render()});
-["st","lv","bk","ow"].forEach(k=>$(k).addEventListener("change",()=>{opts[k]=$(k).value;store.set("sr.opts",opts);render()}));
-$("reset").addEventListener("click",()=>{ticks={};store.set("sr.ticks."+today(),ticks);render()});
-$("save").addEventListener("click",()=>{jobsText=$("jobs").value;store.set("sr.jobs",jobsText);render()});
-$("def").addEventListener("click",()=>{jobsText=DEF;$("jobs").value=DEF;store.set("sr.jobs",DEF);render()});
+$("list").addEventListener("change",e=>{const id=e.target.dataset.id;if(!id)return;ticks[id]=e.target.checked;saveDay();render()});
+["st","lv","bk","ow"].forEach(k=>$(k).addEventListener("change",()=>{opts[k]=$(k).value;saveSet();render()}));
+$("reset").addEventListener("click",()=>{ticks={};saveDay();render()});
+$("save").addEventListener("click",()=>{jobsText=$("jobs").value;saveSet();render()});
+$("def").addEventListener("click",()=>{jobsText=DEF;$("jobs").value=DEF;saveSet();render()});
 render();setInterval(render,30000);
 }
 </script>
