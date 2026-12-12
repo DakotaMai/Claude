@@ -1,0 +1,165 @@
+<title>Saturday reset</title>
+<meta name="claude:search" content="A Saturday housework routine that alternates one chore with one short break, built around a time out of the house. A strip shows the whole day, then a timetable of chores and breaks to tick off, with the current block highlighted. The start time, time out and chore list can be changed.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday
+   IDEA a day planner strip on the fridge: one job, one sit-down, repeat
+   PICTURE a full-width strip of the day, chores in plum, breaks in butter yellow, football in pitch green, a now-line
+   COLOUR white ground, ink, plum #5b2a86, butter #ffd84d, pitch green #2f8f3a
+   TYPE Figtree 800 + Figtree
+   LAYOUT title and "now" card across the top, the strip full width, then the timetable; phone stacks the same order */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121014);--ink:light-dark(#1b1720,#f1edf5);--mute:light-dark(#6b6472,#aaa1b3);--line:light-dark(#e6e1ea,#2c2732);--job:light-dark(#5b2a86,#b98be3);--jobInk:light-dark(#fff,#1b1720);--brk:#ffd84d;--out:light-dark(#2f8f3a,#5cc46a);--soft:light-dark(#f6f3f8,#1c1820)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(22px,3.5vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(34px,5vw,52px);line-height:1.05;letter-spacing:-.02em;margin:0 0 8px}
+.sub{color:var(--mute);margin:0}
+.top{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;align-items:end}
+.now{background:var(--job);color:var(--jobInk);border-radius:14px;padding:16px 18px}
+.now.brk{background:var(--brk);color:#1b1720}
+.now.out{background:var(--out);color:#fff}
+.now small{display:block;font-weight:600;opacity:.85}
+.now b{display:block;font-size:24px;line-height:1.2;margin:2px 0}
+.now span{font-weight:600}
+.strip{position:relative;height:64px;margin:26px 0 6px;background:var(--soft);border-radius:10px;overflow:hidden}
+.blk{position:absolute;top:0;bottom:0;border-right:2px solid var(--bg)}
+.blk.job{background:var(--job)}.blk.brk{background:var(--brk)}.blk.out{background:var(--out)}.blk.done{opacity:.35}
+.blk em{position:absolute;left:6px;top:6px;right:4px;font-style:normal;font-size:13px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.blk.brk em{color:#1b1720}
+.nowline{position:absolute;top:-4px;bottom:-4px;width:3px;background:var(--ink)}
+.ticks{position:relative;height:20px;font-size:13px;color:var(--mute)}
+.ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.key{display:flex;flex-wrap:wrap;gap:16px;font-size:14px;margin-top:8px}
+.key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.list{display:grid;gap:0;margin-top:8px}
+.row{display:grid;grid-template-columns:4.2em 28px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.row .t{font-weight:800;font-size:20px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.row input{width:24px;height:24px;accent-color:var(--job);margin:0}
+.row .what{font-size:17px}
+.row .what small{display:block;color:var(--mute);font-size:14px}
+.row .m{color:var(--mute);font-size:14px;white-space:nowrap}
+.row.brk .what{color:var(--mute)}
+.row.brk .t{color:var(--mute);font-weight:600;font-size:16px}
+.row.out{background:color-mix(in srgb,var(--out) 12%,transparent);border-radius:10px;padding-inline:10px;border-bottom:0;margin:6px 0}
+.row.cur{box-shadow:inset 4px 0 0 var(--job);padding-left:10px}
+.row.cur.brk{box-shadow:inset 4px 0 0 #c9a400}
+.row.done .what{text-decoration:line-through;color:var(--mute)}
+.ctl{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:end;margin-top:22px}
+.ctl label{display:grid;gap:4px;font-size:14px;font-weight:600}
+.ctl input{font:16px Figtree,sans-serif;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+button{font:600 15px Figtree,sans-serif;padding:10px 14px;border-radius:8px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+button:hover{background:var(--soft)}
+details{margin-top:26px;border-top:1px solid var(--line);padding-top:14px}
+summary{font-weight:800;font-size:18px;cursor:pointer}
+textarea{width:100%;min-height:220px;font:15px/1.6 Figtree,sans-serif;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);margin:10px 0}
+.hint{font-size:14px;color:var(--mute)}
+@media(max-width:760px){.top{grid-template-columns:minmax(0,1fr);gap:16px}.blk em{display:none}.row{grid-template-columns:3.6em 26px minmax(0,1fr) auto;gap:10px}.row .t{font-size:17px}}
+</style>
+
+<div class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Saturday reset</h1>
+      <p class="sub" id="sum">One job, then a sit-down. Repeat until it's done.</p>
+    </div>
+    <div class="now" id="now"></div>
+  </div>
+  <div class="strip" id="strip"></div>
+  <div class="ticks" id="ticks"></div>
+  <div class="key"><span><i style="background:var(--job)"></i>Job</span><span><i style="background:var(--brk)"></i>Brew, knit or read</span><span><i style="background:var(--out)"></i>Out</span></div>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap">
+  <div class="list" id="list"></div>
+
+  <div class="ctl">
+    <label for="st">Start<input id="st" type="time" value="10:15"></label>
+    <label for="lv">Leave<input id="lv" type="time" value="12:45"></label>
+    <label for="bk">Back<input id="bk" type="time" value="15:00"></label>
+    <label for="ow">Out for<input id="ow" type="text" value="Louie's football"></label>
+    <button id="reset" type="button">Clear today's ticks</button>
+  </div>
+
+  <details>
+    <summary>Edit the jobs</summary>
+    <p class="hint">One job per line, in order: job, then minutes, then an optional note after a second |. Breaks go in between by themselves, rotating brew, knitting and reading.</p>
+    <textarea id="jobs"></textarea>
+    <button id="save" type="button">Save jobs</button>
+    <button id="def" type="button">Back to the standard list</button>
+  </details>
+</div></div>
+
+<script>
+{
+const DEF=`Washing on, then wash up | 25 | get the machine going first so it runs while you work
+Clean the bathroom | 30 | loo, sink, bath or shower, mirror, floor
+Washing: empty, hang, next load in | 15
+Dust and hoover the front room | 30
+Kitchen: surfaces, hob, sweep and mop | 30
+Washing: empty and hang, fold anything dry | 20
+Change the bed and hoover upstairs | 30
+Bins, recycling and a 10-minute tidy | 15`;
+const BRK=[["Brew and sit down",15],["A few rows of knitting",15],["A few pages of your book",15]];
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,"0");
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())};
+const toM=s=>{const [h,m]=s.split(":").map(Number);return h*60+m};
+const fmt=m=>pad(Math.floor(m/60))+":"+pad(m%60);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const parse=t=>t.split("\n").map(l=>l.split("|").map(x=>x.trim())).filter(p=>p[0]).map(p=>({name:p[0],mins:Math.max(5,parseInt(p[1])||20),note:p[2]||""}));
+let jobsText=store.get("sr.jobs",DEF);
+const opts=store.get("sr.opts",{});
+["st","lv","bk","ow"].forEach(k=>{if(opts[k])$(k).value=opts[k]});
+$("jobs").value=jobsText;
+let ticks=store.get("sr.ticks."+today(),{});
+
+function plan(){
+  const jobs=parse(jobsText),st=toM($("st").value||"10:15"),lv=toM($("lv").value||"12:45"),bk=toM($("bk").value||"15:00");
+  const hasOut=bk>lv,out=[];let t=st,b=0,wentOut=!hasOut;
+  const push=(kind,name,mins,note,id)=>{out.push({kind,name,mins,note,id,start:t});t+=mins};
+  jobs.forEach((j,i)=>{
+    if(!wentOut&&t+j.mins>lv-30){
+      if(lv-t>0)push("brk","Lunch and get ready",lv-t,"","lunch");
+      t=lv;push("out",$("ow").value||"Out",bk-lv,"","out");wentOut=true;
+      push("brk","Home: sit down with a brew",20,"","home");
+    }
+    push("job",j.name,j.mins,j.note,"j"+i);
+    if(i<jobs.length-1){const k=BRK[b++%BRK.length];push("brk",k[0],k[1],"","b"+i)}
+  });
+  if(!wentOut&&hasOut){if(lv>t)push("brk","Free time",lv-t,"","free");t=Math.max(t,lv);push("out",$("ow").value||"Out",bk-lv,"","out")}
+  return out;
+}
+
+function render(){
+  const P=plan(),d=new Date(),nowM=d.getHours()*60+d.getMinutes();
+  const a=P[0].start,z=P[P.length-1].start+P[P.length-1].mins,span=z-a;
+  const jobMins=P.filter(x=>x.kind==="job").reduce((s,x)=>s+x.mins,0),jobsN=P.filter(x=>x.kind==="job").length,doneN=P.filter(x=>x.kind==="job"&&ticks[x.id]).length;
+  $("sum").textContent=`${jobsN} jobs, about ${Math.round(jobMins/60*10)/10}h of actual housework, a break after each one. Finished by ${fmt(z)}. ${doneN?doneN+" done so far.":""}`;
+  $("strip").innerHTML=P.map(x=>`<div class="blk ${x.kind}${ticks[x.id]?" done":""}" style="left:${(x.start-a)/span*100}%;width:${x.mins/span*100}%" title="${fmt(x.start)} ${esc(x.name)}">${x.kind!=="brk"&&x.mins>=25?`<em>${esc(x.name)}</em>`:""}</div>`).join("")+(nowM>=a&&nowM<=z?`<div class="nowline" style="left:${(nowM-a)/span*100}%"></div>`:"");
+  const marks=[];for(let h=Math.ceil(a/60)*60;h<=z;h+=60)marks.push(h);
+  $("ticks").innerHTML=marks.map(m=>`<span style="left:${(m-a)/span*100}%">${fmt(m)}</span>`).join("");
+  const cur=P.find(x=>nowM>=x.start&&nowM<x.start+x.mins);
+  const next=P.find(x=>x.kind==="job"&&!ticks[x.id]);
+  let c=cur&&!(cur.kind==="job"&&ticks[cur.id])?cur:next;
+  if(!c){$("now").className="now brk";$("now").innerHTML="<small>All done</small><b>House sorted. Feet up.</b>"}
+  else{const left=c===cur?c.start+c.mins-nowM:null;$("now").className="now "+c.kind;$("now").innerHTML=`<small>${c===cur?"Now":"Next job"}</small><b>${esc(c.name)}</b><span>${c===cur?left+" min left":"Due at "+fmt(c.start)}</span>`}
+  $("list").innerHTML=P.map(x=>{
+    const isCur=cur&&cur.id===x.id,done=!!ticks[x.id];
+    const box=x.kind==="job"?`<input type="checkbox" id="c_${x.id}" data-id="${x.id}"${done?" checked":""} aria-label="Done: ${esc(x.name)}">`:"<span></span>";
+    return `<div class="row ${x.kind}${isCur?" cur":""}${done?" done":""}"><span class="t">${fmt(x.start)}</span>${box}<label class="what" ${x.kind==="job"?`for="c_${x.id}"`:""}>${esc(x.name)}${x.note?`<small>${esc(x.note)}</small>`:""}</label><span class="m">${x.kind==="out"?"until "+fmt(x.start+x.mins):x.mins+" min"}</span></div>`;
+  }).join("");
+}
+$("list").addEventListener("change",e=>{const id=e.target.dataset.id;if(!id)return;ticks[id]=e.target.checked;store.set("sr.ticks."+today(),ticks);render()});
+["st","lv","bk","ow"].forEach(k=>$(k).addEventListener("change",()=>{opts[k]=$(k).value;store.set("sr.opts",opts);render()}));
+$("reset").addEventListener("click",()=>{ticks={};store.set("sr.ticks."+today(),ticks);render()});
+$("save").addEventListener("click",()=>{jobsText=$("jobs").value;store.set("sr.jobs",jobsText);render()});
+$("def").addEventListener("click",()=>{jobsText=DEF;$("jobs").value=DEF;store.set("sr.jobs",DEF);render()});
+render();setInterval(render,30000);
+}
+</script>
