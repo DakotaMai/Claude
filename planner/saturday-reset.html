@@ -83,6 +83,7 @@ textarea{width:100%;min-height:220px;font:15px/1.6 Figtree,sans-serif;padding:10
     <label for="lv">Leave<input id="lv" type="time" value="12:45"></label>
     <label for="bk">Back<input id="bk" type="time" value="15:00"></label>
     <label for="ow">Out for<input id="ow" type="text" value="Louie's football"></label>
+    <label for="rb">Get-ready time (min)<input id="rb" type="number" min="0" max="120" step="5" value="30" style="width:7em"></label>
     <button id="reset" type="button">Clear today's ticks</button>
   </div>
 
@@ -116,7 +117,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"
 const parse=t=>t.split("\n").map(l=>l.split("|").map(x=>x.trim())).filter(p=>p[0]).map(p=>({name:p[0],mins:Math.max(5,parseInt(p[1])||20),note:p[2]||""}));
 let jobsText=store.get("sr.jobs",DEF);
 const opts=store.get("sr.opts",{});
-const applyOpts=()=>["st","lv","bk","ow"].forEach(k=>{if(opts[k]&&document.activeElement!==$(k))$(k).value=opts[k]});
+const applyOpts=()=>["st","lv","bk","ow","rb"].forEach(k=>{if(opts[k]&&document.activeElement!==$(k))$(k).value=opts[k]});
 applyOpts();
 $("jobs").value=jobsText;
 let ticks=store.get("sr.ticks."+today(),{});
@@ -155,14 +156,18 @@ function plan(){
   const jobs=parse(jobsText),st=toM($("st").value||"10:15"),lv=toM($("lv").value||"12:45"),bk=toM($("bk").value||"15:00");
   const hasOut=bk>lv,out=[];let t=st,b=0,wentOut=!hasOut;
   const push=(kind,name,mins,note,id)=>{out.push({kind,name,mins,note,id,start:t});t+=mins};
+  // Minutes kept clear before leaving to eat and get ready (0 when you're already sorted).
+  const rb=Math.max(0,parseInt($("rb").value,10)||0),fits=m=>t+m<=lv-rb;
   jobs.forEach((j,i)=>{
-    if(!wentOut&&t+j.mins>lv-30){
-      if(lv-t>0)push("brk","Lunch and get ready",lv-t,"","lunch");
+    if(!wentOut&&!fits(j.mins)){
+      if(lv-t>0)push("brk",rb?"Lunch and get ready":"Sit down before you go",lv-t,"","lunch");
       t=lv;push("out",$("ow").value||"Out",bk-lv,"","out");wentOut=true;
       push("brk","Home: sit down with a brew",20,"","home");
     }
     push("job",j.name,j.mins,j.note,"j"+i);
-    if(i<jobs.length-1){const k=BRK[b++%BRK.length];push("brk",k[0],k[1],"","b"+i)}
+    if(i<jobs.length-1){const k=BRK[b%BRK.length];
+      // Before going out, skip the break when the next job won't fit anyway: the gap before leaving is the break.
+      if(wentOut||fits(k[1]+jobs[i+1].mins)){b++;push("brk",k[0],k[1],"","b"+i)}}
   });
   if(!wentOut&&hasOut){if(lv>t)push("brk","Free time",lv-t,"","free");t=Math.max(t,lv);push("out",$("ow").value||"Out",bk-lv,"","out")}
   return out;
@@ -188,7 +193,7 @@ function render(){
   }).join("");
 }
 $("list").addEventListener("change",e=>{const id=e.target.dataset.id;if(!id)return;ticks[id]=e.target.checked;saveDay();render()});
-["st","lv","bk","ow"].forEach(k=>$(k).addEventListener("change",()=>{opts[k]=$(k).value;saveSet();render()}));
+["st","lv","bk","ow","rb"].forEach(k=>$(k).addEventListener("change",()=>{opts[k]=$(k).value;saveSet();render()}));
 $("reset").addEventListener("click",()=>{ticks={};saveDay();render()});
 $("save").addEventListener("click",()=>{jobsText=$("jobs").value;saveSet();render()});
 $("def").addEventListener("click",()=>{jobsText=DEF;$("jobs").value=DEF;saveSet();render()});
