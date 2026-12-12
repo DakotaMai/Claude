@@ -1221,7 +1221,7 @@ function glanceHTML() {
     <div class="gl-key">${key}</div>
     <div class="gl-list">${rows}</div>`;
 }
-function renderGlance() { const g = $("glance"); if (!g) return; const h = glanceHTML(); g.innerHTML = h; g.hidden = !h; }
+function renderGlance() { const g = $("glance"); if (!g) return; const h = restDay() ? "" : glanceHTML(); g.innerHTML = h; g.hidden = !h; }
 
 /* ---------- month by client table (same look as the Run to Christmas page) ---------- */
 // Logged so far this billing month, what's still planned on today's list and the days ahead, and the budget.
@@ -1293,7 +1293,10 @@ function renderToday() {
     if (left.length) carry = `<div class="notice">${left.length} unfinished from ${esc(new Date(S.prevPlan.date + "T12:00:00").toLocaleDateString(undefined, { weekday: "long" }))}. <button class="btn btn-sm" data-act="carry" type="button">Bring them over</button></div>`;
   }
   const chk = S.check;
-  $("todayhead").innerHTML = `
+  if (restDay()) $("todayhead").innerHTML = `
+    <div><div class="eyebrow">${esc(new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }))}</div><h2>Day off</h2></div>
+    <div class="cap"><div class="cap-nums"><span>Not a working day: nothing to plan and no time expected.</span></div></div>`;
+  else $("todayhead").innerHTML = `
     <div><div class="eyebrow">${esc(new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }))}</div><h2>Today</h2></div>
     <div class="cap">
       <div class="cap-nums"><span><b>${fmtMins(total)}</b> planned · ${fmtMins(doneMins)} done</span><span>${fmtMins(avail)} for tasks</span></div>
@@ -1304,7 +1307,7 @@ function renderToday() {
     </div>`;
   host.innerHTML = `
     ${dareHTML()}${carry}
-    ${rows ? `<ol class="plan">${rows}</ol>` : `<div class="empty-today">Pick tasks from your lanes with <b>+ Today</b>, tick several and add them together, or drag them here.<br>Aim for about ${fmtMins(avail)} of work.</div>`}
+    ${rows ? `<ol class="plan">${rows}</ol>` : restDay() ? `<div class="empty-today">It's your day off, so there's no list to build. Enjoy it. Your next working day is planned below.</div>` : `<div class="empty-today">Pick tasks from your lanes with <b>+ Today</b>, tick several and add them together, or drag them here.<br>Aim for about ${fmtMins(avail)} of work.</div>`}
     <form class="quick" id="quickForm"><input id="quickInput" placeholder="Add a new task to today" aria-label="New task for today" autocomplete="off"><select id="quickClient" aria-label="Client">${clientOptions("Unsorted")}</select><button class="btn" type="submit">Add</button></form>
     ${aheadHTML()}`;
   $("todayfoot").innerHTML = `
@@ -1338,10 +1341,12 @@ function renderSources() {
   $("sweepBtn").disabled = busy || !mcp;
   $("sweepBtn").textContent = busy ? "Sweeping…" : "Run morning sweep";
 }
+// Weekends (and days off in Settings) aren't working days: no list to build, no sweep, no half-five reminder (Viki, 12 Dec 2026).
+const restDay = () => { const g = new Date().getDay(); return g === 0 || g === 6 || offDay(todayKey); };
 function renderHeader() {
   const name = S.me && S.me.name ? S.me.name.split(" ")[0] : "";
   const h = new Date().getHours();
-  $("hello").textContent = name ? `${h < 12 ? "Morning" : h < 18 ? "Afternoon" : "Evening"}, ${name}. What's today?` : "Build today's list";
+  $("hello").textContent = restDay() ? "Day off. No list needed." : name ? `${h < 12 ? "Morning" : h < 18 ? "Afternoon" : "Evening"}, ${name}. What's today?` : "Build today's list";
   $("dateLine").textContent = new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 }
 function renderSelBar() {
@@ -2174,7 +2179,7 @@ ${l.status === "fulfilled" ? l.value : "(unavailable)"}`;
 /* ---------- Littlebird day check ---------- */
 function checkDue() {
   const now = new Date();
-  return now.getHours() * 60 + now.getMinutes() >= 17 * 60 + 30 && cfg().lastCheckDate !== todayKey && S.check.status !== "busy" && canSave();
+  return !restDay() && now.getHours() * 60 + now.getMinutes() >= 17 * 60 + 30 && cfg().lastCheckDate !== todayKey && S.check.status !== "busy" && canSave();
 }
 setInterval(() => { const d = checkDue(); if (d !== S.remindShown) { S.remindShown = d; renderToday(); if (d) toast("It's half five. Run Check my day to log today's time.", { act: "check", label: "Check now" }); } }, 60000);
 // The day as a list of blocks: from/to as "HH:MM", sorted, with the minutes each covers.
@@ -2847,7 +2852,7 @@ function autoSweep() {
   if (autoSwept || !mcp || !sample || !S.settingsLoaded || !S.loaded.open || !S.loaded.suggested) return;
   const last = cfg().lastSweep ? Date.parse(cfg().lastSweep) : 0;
   autoSwept = true;
-  if (Date.now() - last < 3 * 3600000) return;
+  if (restDay() || Date.now() - last < 3 * 3600000) return;
   runSweep();
 }
 
