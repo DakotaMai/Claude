@@ -157,6 +157,7 @@ function plan(){
   const hasOut=bk>lv,out=[];let t=st,b=0,wentOut=!hasOut;
   const push=(kind,name,mins,note,id)=>{out.push({kind,name,mins,note,id,start:t});t+=mins};
   // Minutes kept clear before leaving to eat and get ready (0 when you're already sorted).
+  const nowD=new Date(),nowM=nowD.getHours()*60+nowD.getMinutes();let firstOpen=false;
   const rb=Math.max(0,parseInt($("rb").value,10)||0),fits=m=>t+m<=lv-rb;
   jobs.forEach((j,i)=>{
     if(!wentOut&&!fits(j.mins)){
@@ -164,7 +165,12 @@ function plan(){
       t=lv;push("out",$("ow").value||"Out",bk-lv,"","out");wentOut=true;
       push("brk","Home: sit down with a brew",20,"","home");
     }
-    push("job",j.name,j.mins,j.note,"j"+i);
+    // The day moves with you: a ticked job ends when you ticked it (ticks hold the time), and a job still going past
+    // its slot stretches to now, so everything after it slides along. Going out and coming home stay fixed.
+    const id="j"+i,tk=ticks[id],s0=t;let m=j.mins;
+    if(typeof tk==="number"){const d=new Date(tk),tm=d.getHours()*60+d.getMinutes();if(tm>=s0)m=Math.max(1,tm-s0)}
+    else if(!tk&&!firstOpen){firstOpen=true;if(nowM>s0&&nowM>s0+m)m=nowM-s0}
+    push("job",j.name,m,j.note,id);
     if(i<jobs.length-1){const k=BRK[b%BRK.length];
       // Before going out, skip the break when the next job won't fit anyway: the gap before leaving is the break.
       if(wentOut||fits(k[1]+jobs[i+1].mins)){b++;push("brk",k[0],k[1],"","b"+i)}}
@@ -185,14 +191,14 @@ function render(){
   const next=P.find(x=>x.kind==="job"&&!ticks[x.id]);
   let c=cur&&!(cur.kind==="job"&&ticks[cur.id])?cur:next;
   if(!c){$("now").className="now brk";$("now").innerHTML="<small>All done</small><b>House sorted. Feet up.</b>"}
-  else{const left=c===cur?c.start+c.mins-nowM:null;$("now").className="now "+c.kind;$("now").innerHTML=`<small>${c===cur?"Now":"Next job"}</small><b>${esc(c.name)}</b><span>${c===cur?left+" min left":"Due at "+fmt(c.start)}</span>`}
+  else{const left=c===cur?c.start+c.mins-nowM:null;$("now").className="now "+c.kind;$("now").innerHTML=`<small>${c===cur?"Now":"Next job"}</small><b>${esc(c.name)}</b><span>${c===cur?(left>0?left+" min left":c.kind==="job"?"Running over: tick it when it's done and the rest moves along":"Time to move on"):"Due at "+fmt(c.start)}</span>`}
   $("list").innerHTML=P.map(x=>{
     const isCur=cur&&cur.id===x.id,done=!!ticks[x.id];
     const box=x.kind==="job"?`<input type="checkbox" id="c_${x.id}" data-id="${x.id}"${done?" checked":""} aria-label="Done: ${esc(x.name)}">`:"<span></span>";
     return `<div class="row ${x.kind}${isCur?" cur":""}${done?" done":""}"><span class="t">${fmt(x.start)}</span>${box}<label class="what" ${x.kind==="job"?`for="c_${x.id}"`:""}>${esc(x.name)}${x.note?`<small>${esc(x.note)}</small>`:""}</label><span class="m">${x.kind==="out"?"until "+fmt(x.start+x.mins):x.mins+" min"}</span></div>`;
   }).join("");
 }
-$("list").addEventListener("change",e=>{const id=e.target.dataset.id;if(!id)return;ticks[id]=e.target.checked;saveDay();render()});
+$("list").addEventListener("change",e=>{const id=e.target.dataset.id;if(!id)return;ticks[id]=e.target.checked?Date.now():false;saveDay();render()});
 ["st","lv","bk","ow","rb"].forEach(k=>$(k).addEventListener("change",()=>{opts[k]=$(k).value;saveSet();render()}));
 $("reset").addEventListener("click",()=>{ticks={};saveDay();render()});
 $("save").addEventListener("click",()=>{jobsText=$("jobs").value;saveSet();render()});
