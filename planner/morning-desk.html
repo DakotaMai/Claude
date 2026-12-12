@@ -102,6 +102,46 @@ h1{font-family:var(--f-display);font-weight:700;font-size:clamp(26px,3.4vw,38px)
 .tab.pulse{animation:tabpulse .9s ease 2}
 @keyframes tabpulse{50%{background:var(--sun);color:var(--sun-ink);border-color:var(--sun)}}
 
+/* Day at a glance + month by client: the timetable look from the Run to Christmas page (Viki, 12 Dec 2026). */
+.glance{grid-column:1/-1;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 18px;display:flex;flex-direction:column;gap:10px}
+.gl-h{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;border-top:4px solid var(--ink);padding-top:8px}
+.gl-h h2{font-family:var(--f-display);font-weight:800;font-size:22px;margin:0}
+.gl-h span{font-family:var(--f-mono);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.gl-strip{position:relative;height:34px;background:var(--sunk);border-radius:4px;overflow:hidden}
+.gl-seg{position:absolute;top:0;bottom:0;border-right:2px solid var(--surface)}
+.gl-seg.done{opacity:.35}
+.gl-seg.meet{background:repeating-linear-gradient(135deg,var(--ink) 0 6px,color-mix(in srgb,var(--ink) 80%,transparent) 6px 9px)}
+.gl-seg.pers{background:var(--c0);opacity:.55}
+.gl-end{position:absolute;top:0;bottom:0;border-left:2px dashed var(--ink)}
+.gl-now{position:absolute;top:-2px;bottom:-2px;width:3px;background:var(--crit)}
+.gl-ticks{position:relative;height:16px;font-family:var(--f-mono);font-size:11px;color:var(--muted)}
+.gl-ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.gl-ticks span:first-child{transform:none}
+.gl-key{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--muted)}
+.gl-key i{display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px}
+.gl-list{columns:2;column-gap:32px}
+.gl-list .gl-item{break-inside:avoid}
+.gl-item{display:grid;grid-template-columns:3.4em 10px minmax(0,1fr) auto;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);align-items:baseline}
+.gl-item .t{font-family:var(--f-display);font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.gl-item .c{width:10px;height:10px;align-self:center}
+.gl-item .h{font-family:var(--f-mono);color:var(--muted);font-size:12px;white-space:nowrap}
+.gl-item .n{display:block;font-size:12.5px;color:var(--muted)}
+.gl-item.done .w{text-decoration:line-through;color:var(--muted)}
+.gl-item.pers{color:var(--muted)}
+.gl-item.cur{background:color-mix(in srgb,var(--crit) 8%,transparent);box-shadow:inset 0 -2px 0 var(--crit)}
+.gl-item.late .h{color:var(--crit)}
+@media (max-width:720px){.gl-list{columns:1}}
+.mtable h3{font-family:var(--f-display);font-weight:800;font-size:18px;margin:0;border-top:4px solid var(--ink);padding-top:8px}
+.mtable .scroll{overflow-x:auto}
+.mtable table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:14px}
+.mtable th,.mtable td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.mtable th:first-child,.mtable td:first-child{text-align:left;white-space:normal}
+.mtable thead th{border-bottom:2px solid var(--ink);font-size:12.5px;font-weight:700}
+.mtable tfoot td{border-top:2px solid var(--ink);font-weight:700;border-bottom:0}
+.mtable td i{display:inline-block;width:10px;height:10px;margin-right:8px;vertical-align:0}
+.mtable .over{color:var(--crit);font-weight:700}
+.mtable .mute{color:var(--muted)}
+@media (max-width:600px){.mtable table{font-size:13px}.mtable th,.mtable td{padding:6px 4px}.mtable .hide-s{display:none}}
 .desk{display:flex;flex-direction:column;gap:22px}
 .pane-today{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
 .daycard.life2{border-top:4px solid var(--ok)}
@@ -416,6 +456,7 @@ table.log tr.total td{font-weight:600;border-top:2px solid var(--ink)}
   <main class="desk" id="desk" data-tab="all">
     <section class="pane pane-today" aria-label="Today">
       <div class="todayhead" id="todayhead"></div>
+      <div class="glance" id="glance" aria-label="Your day at a glance"></div>
       <div class="today" id="today"></div>
       <div class="dayside"><div class="daycard meet" id="meetings" aria-label="Today's meetings"></div><div class="daycard train" id="training" aria-label="Today's training"></div><div class="daycard life2" id="personal" aria-label="Personal tasks today"></div><div class="daycard tidy" id="declutter" aria-label="Declutter today"></div></div>
       <div class="todayfoot" id="todayfoot"></div>
@@ -1041,13 +1082,13 @@ function renderHours() {
       ${r.extras ? `<div><b>Unbudgeted tasks ${fmtHours(r.extras)}</b>: ${exList}</div>` : ""}
       <div>Ember and biz dev on top${r.ex.ember ? `: about ${fmtHours(r.ex.ember)} a working day ${esc(r.ex.basis)}` : ""}</div>
       <div>Whole of ${esc(monthName)}: ${fmtHours(r.cm.total * 60)} committed of ${fmtHours(r.cm.cap * 60)}</div>
-    </div></details></div>` + html;
+    </div></details></div>` + monthTableHTML() + html;
   $("hours").innerHTML = html;
   // Privacy mode (settings.hideHours): keep client names, bars and an over/on-track word, but no hour figures,
   // for days on a client's site where the screen might be seen.
   if (c.hideHours) {
     const box = $("hours");
-    box.querySelectorAll("details, .row").forEach(n => n.remove());
+    box.querySelectorAll("details, .row, .mtable").forEach(n => n.remove());
     box.querySelectorAll(".meter").forEach(m => {
       m.querySelectorAll(".num").forEach(n => { n.textContent = ""; });
       const subs = m.querySelectorAll(".sub"), t = subs.length ? subs[0].textContent.split(". ")[0] : "";
@@ -1093,6 +1134,84 @@ function dareHTML() {
     ${today.length ? today.map(a => `<div style="font-size:13px"><b>Today's big ask:</b> ${esc(a.text)}</div>`).join("") : ""}
     <form class="quick" id="askForm"><input id="askText" placeholder="${today.length ? "Another ask?" : "Today's one big ask"}" aria-label="Today's one big ask" autocomplete="off" maxlength="200" value="${esc(S.askDraft || "")}"><button class="btn btn-sm" type="submit">Save</button></form>
   </div>`;
+}
+
+/* ---------- day at a glance (Viki, 12 Dec 2026: "really pleasing to see my day in that format") ---------- */
+// Today's list laid out as a timetable: calendar events at their real times, planned tasks slotted in order from the
+// start of the work block around them. A picture of the plan, not a schedule: the list below stays the one you edit.
+const hmm = (ms) => { const d = new Date(ms); return pad(d.getHours()) + ":" + pad(d.getMinutes()); };
+function glanceHTML() {
+  const planTasks = S.plan.ids.map(getTask).filter(t => t && clientName(t.client) !== "Personal");
+  const d = S.day && S.day.date === todayKey ? S.day : null;
+  const meets = d ? d.meetings : [];
+  const tr = S.train && S.train.date === todayKey ? S.train.events : [];
+  if (!planTasks.length && !meets.length && !tr.length) return "";
+  const [ws, we] = workWindow(), MIN = 60000;
+  const busy = meets.map(m => [m.startMs, m.endMs]).concat(tr.filter(e => e.startMs).map(e => [e.startMs, e.startMs + 60 * MIN])).sort((a, b) => a[0] - b[0]);
+  const items = [];
+  meets.forEach(m => items.push({ s: m.startMs, e: m.endMs, kind: m.personal ? "pers" : "meet", title: m.title, sub: m.personal ? "personal" : (m.client || ""), col: m.personal ? "var(--c0)" : "var(--ink)" }));
+  tr.forEach(e => { if (e.startMs) items.push({ s: e.startMs, e: e.startMs + 60 * MIN, kind: "pers", title: e.title, sub: "training", col: "var(--c0)" }); });
+  // Each of the day's clients gets its own colour: its lane colour if no other client today shares it, else a spare.
+  const spare = ["#e4002b", "#d97706", "#db2777", "#0891b2", "#65a30d", "#7c3aed"], taken = new Map(), dayCol = {};
+  [...new Set(planTasks.map(t => clientName(t.client)))].forEach(n => { let col = colorFor(n); if (taken.has(col) || col === "var(--c0)") col = spare.find(x => !taken.has(x)) || col; taken.set(col, n); dayCol[n] = col; });
+  let cur = ws;
+  planTasks.forEach(t => {
+    const dur = planMins(S.plan, t) * MIN;
+    for (let moved = true; moved;) { moved = false; for (const b of busy) if (b[0] < cur + dur && b[1] > cur) { cur = b[1]; moved = true; } }
+    items.push({ s: cur, e: cur + dur, kind: "task", done: t.status === "done", title: t.title, sub: clientName(t.client) + (t.project ? " · " + t.project : ""), col: dayCol[clientName(t.client)], id: t.id });
+    cur += dur;
+  });
+  items.sort((a, b) => a.s - b.s);
+  const a = Math.min(ws, ...items.map(x => x.s)), z = Math.max(we, ...items.map(x => x.e)), span = z - a || 1;
+  const now = Date.now(), pct = (v) => ((v - a) / span * 100).toFixed(2);
+  const segs = items.map(x => `<span class="gl-seg${x.kind === "meet" ? " meet" : x.kind === "pers" ? " pers" : ""}${x.done ? " done" : ""}" style="left:${pct(x.s)}%;width:${((x.e - x.s) / span * 100).toFixed(2)}%;${x.kind === "task" ? `background:${x.col}` : ""}" title="${esc(hmm(x.s) + " " + x.title)}"></span>`).join("");
+  const ticks = []; for (let h = Math.ceil(a / 3600000) * 3600000; h <= z; h += 3600000) ticks.push(h);
+  const step = ticks.length > 8 ? 2 : 1;
+  const tickHTML = ticks.filter((_, i) => i % step === 0).map(h => `<span style="left:${pct(h)}%">${hmm(h)}</span>`).join("");
+  const taskMins = planTasks.reduce((n, t) => n + planMins(S.plan, t), 0), meetMins = plannedMeetingMins();
+  const late = items.filter(x => x.kind === "task" && x.e > we);
+  const rows = items.map(x => {
+    const isCur = now >= x.s && now < x.e;
+    const lateRow = x.kind === "task" && !x.done && x.e > we;
+    return `<div class="gl-item${x.done ? " done" : ""}${x.kind === "pers" ? " pers" : ""}${isCur ? " cur" : ""}${lateRow ? " late" : ""}"><span class="t">${hmm(x.s)}</span><span class="c" style="background:${x.col}"></span><span class="w">${x.id ? `<button class="tlink" data-act="edit" data-id="${esc(x.id)}" type="button">${esc(x.title)}</button>` : esc(x.title)}${x.sub ? `<span class="n">${esc(x.sub)}</span>` : ""}</span><span class="h">${fmtMins((x.e - x.s) / MIN)}</span></div>`;
+  }).join("");
+  const clients = [...new Set(planTasks.map(t => clientName(t.client)))];
+  const key = clients.map(n => `<span><i style="background:${dayCol[n]}"></i>${esc(n)}</span>`).join("") + (meets.some(m => !m.personal) ? `<span><i style="background:var(--ink)"></i>Calls and visits</span>` : "") + (items.some(x => x.kind === "pers") ? `<span><i style="background:var(--c0)"></i>Personal and training</span>` : "");
+  return `<div class="gl-h"><h2>Your day</h2><span>${fmtMins(taskMins)} of tasks${meetMins ? ` · ${fmtMins(meetMins)} of calls` : ""} · work block ${hmm(ws)}–${hmm(we)}${late.length ? ` · runs to ${hmm(Math.max(...late.map(x => x.e)))}` : ""}</span></div>
+    <div><div class="gl-strip">${segs}<span class="gl-end" style="left:${pct(we)}%" title="End of your work block"></span>${now >= a && now <= z ? `<span class="gl-now" style="left:${pct(now)}%"></span>` : ""}</div><div class="gl-ticks">${tickHTML}</div></div>
+    <div class="gl-key">${key}</div>
+    <div class="gl-list">${rows}</div>`;
+}
+function renderGlance() { const g = $("glance"); if (!g) return; const h = glanceHTML(); g.innerHTML = h; g.hidden = !h; }
+
+/* ---------- month by client table (same look as the Run to Christmas page) ---------- */
+// Logged so far this billing month, what's still planned on today's list and the days ahead, and the budget.
+function monthTableHTML() {
+  const c = cfg(), t = tally(S.entries), planned = {};
+  const addPlan = (day, ids, onlyOpen) => ids.map(getTask).filter(x => x && x.status === "open").forEach(x => { const n = clientName(x.client); planned[n] = (planned[n] || 0) + planMins(day, x); });
+  addPlan(S.plan, S.plan.ids);
+  (S.ahead || []).filter(d => billMonth(d.date) === thisMonth).forEach(d => addPlan(d, d.ids));
+  const groups = c.groups || [];
+  const budget = (n) => {
+    const g = groups.find(x => x.name === n); if (!g) return { txt: "", mins: 0 };
+    if (g.billing === "hourly") return { txt: "hourly", mins: 0 };
+    if ((g.kind || "retainer") === "retainer") { const h = capHours(g, thisMonth); if (h) return { txt: fmtHours(h * 60), mins: h * 60 }; }
+    const b = budgetsFor(n).filter(liveNow); if (b.length) { const h = b.reduce((s, x) => s + Number(x.hours), 0); return { txt: fmtHours(h * 60) + " project", mins: 0 }; }
+    return { txt: "", mins: 0 };
+  };
+  const names = [...new Set([...Object.keys(t), ...Object.keys(planned)])].filter(n => n !== "Unsorted" || (t[n] && t[n].total));
+  const last = ["Ember & admin", "Personal", "Unsorted"];
+  names.sort((x, y) => (last.indexOf(x) - last.indexOf(y)) || (((t[y] && t[y].total) || 0) + (planned[y] || 0)) - (((t[x] && t[x].total) || 0) + (planned[x] || 0)));
+  if (!names.length) return "";
+  let L = 0, P = 0;
+  const rows = names.map(n => {
+    const l = (t[n] && t[n].total) || 0, p = planned[n] || 0, b = budget(n), m = l + p; L += l; P += p;
+    return `<tr><td><i style="background:${colorFor(n)}"></i>${esc(n)}</td><td>${fmtHours(l)}</td><td class="${p ? "" : "mute"}">${p ? fmtHours(p) : "–"}</td><td${b.mins && m > b.mins ? ' class="over"' : ""}>${fmtHours(m)}</td><td class="hide-s mute">${esc(b.txt)}</td></tr>`;
+  }).join("");
+  return `<div class="meter mtable" style="grid-column:1/-1"><h3>${esc(monthName)} by client</h3><div class="scroll"><table>
+    <thead><tr><th>Client</th><th>Logged</th><th>Planned</th><th>${esc(monthName)}</th><th class="hide-s">Budget</th></tr></thead>
+    <tbody>${rows}</tbody><tfoot><tr><td>Total</td><td>${fmtHours(L)}</td><td>${fmtHours(P)}</td><td>${fmtHours(L + P)}</td><td class="hide-s"></td></tr></tfoot></table></div>
+    <div class="sub">Planned is what's still open on today's list and the days ahead this month. Red: over the month's retainer.</div></div>`;
 }
 function renderToday() {
   const host = $("today"); const c = cfg();
@@ -1159,6 +1278,7 @@ function renderToday() {
     </div>`;
   $("tabToday").textContent = S.plan.ids.length ? `Today (${tasks.filter(t => t.status !== "done").length})` : "Today";
   renderDaySide();
+  renderGlance();
 }
 function renderSources() {
   const c = cfg();

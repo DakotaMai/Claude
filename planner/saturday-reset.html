@@ -6,11 +6,11 @@
 <style>
 /* VOICE everyday
    IDEA a day planner strip on the fridge: one job, one sit-down, repeat
-   PICTURE a full-width strip of the day, chores in plum, breaks in butter yellow, football in pitch green, a now-line
-   COLOUR white ground, ink, plum #5b2a86, butter #ffd84d, pitch green #2f8f3a
+   PICTURE a full-width strip of the day, chores in ember orange, breaks in cream, football in emerald, a hot pink now-line
+   COLOUR Ember: warm white ground, dark ember ink #2a140c, ember orange #c75c33, cream #f2e1cd, hot pink #e6007e now-line, emerald #0f9d6e
    TYPE Figtree 800 + Figtree
    LAYOUT title and "now" card across the top, the strip full width, then the timetable; phone stacks the same order */
-:root{color-scheme:light dark;--bg:light-dark(#fff,#121014);--ink:light-dark(#1b1720,#f1edf5);--mute:light-dark(#6b6472,#aaa1b3);--line:light-dark(#e6e1ea,#2c2732);--job:light-dark(#5b2a86,#b98be3);--jobInk:light-dark(#fff,#1b1720);--brk:#ffd84d;--out:light-dark(#2f8f3a,#5cc46a);--soft:light-dark(#f6f3f8,#1c1820)}
+:root{color-scheme:light dark;--bg:light-dark(#fffaf5,#170d08);--ink:light-dark(#2a140c,#f6e9dc);--mute:light-dark(#7a6357,#b9a293);--line:light-dark(#eadbcd,#3a2820);--job:light-dark(#c75c33,#e8875c);--jobInk:light-dark(#fff,#1d0d06);--brk:#f2e1cd;--out:light-dark(#0f9d6e,#34c995);--pink:light-dark(#e6007e,#ff4fae);--soft:light-dark(#f7ece2,#22140d)}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -21,7 +21,7 @@ h1{font-weight:800;font-size:clamp(34px,5vw,52px);line-height:1.05;letter-spacin
 .sub{color:var(--mute);margin:0}
 .top{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;align-items:end}
 .now{background:var(--job);color:var(--jobInk);border-radius:14px;padding:16px 18px}
-.now.brk{background:var(--brk);color:#1b1720}
+.now.brk{background:var(--brk);color:#2a140c}
 .now.out{background:var(--out);color:#fff}
 .now small{display:block;font-weight:600;opacity:.85}
 .now b{display:block;font-size:24px;line-height:1.2;margin:2px 0}
@@ -30,8 +30,8 @@ h1{font-weight:800;font-size:clamp(34px,5vw,52px);line-height:1.05;letter-spacin
 .blk{position:absolute;top:0;bottom:0;border-right:2px solid var(--bg)}
 .blk.job{background:var(--job)}.blk.brk{background:var(--brk)}.blk.out{background:var(--out)}.blk.done{opacity:.35}
 .blk em{position:absolute;left:6px;top:6px;right:4px;font-style:normal;font-size:13px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.blk.brk em{color:#1b1720}
-.nowline{position:absolute;top:-4px;bottom:-4px;width:3px;background:var(--ink)}
+.blk.brk em{color:#2a140c}
+.nowline{position:absolute;top:-4px;bottom:-4px;width:4px;background:var(--pink)}
 .ticks{position:relative;height:20px;font-size:13px;color:var(--mute)}
 .ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
 .key{display:flex;flex-wrap:wrap;gap:16px;font-size:14px;margin-top:8px}
@@ -46,8 +46,8 @@ h1{font-weight:800;font-size:clamp(34px,5vw,52px);line-height:1.05;letter-spacin
 .row.brk .what{color:var(--mute)}
 .row.brk .t{color:var(--mute);font-weight:600;font-size:16px}
 .row.out{background:color-mix(in srgb,var(--out) 12%,transparent);border-radius:10px;padding-inline:10px;border-bottom:0;margin:6px 0}
-.row.cur{box-shadow:inset 4px 0 0 var(--job);padding-left:10px}
-.row.cur.brk{box-shadow:inset 4px 0 0 #c9a400}
+.row.cur{box-shadow:inset 4px 0 0 var(--pink);padding-left:10px}
+.row.cur.brk{box-shadow:inset 4px 0 0 var(--pink)}
 .row.done .what{text-decoration:line-through;color:var(--mute)}
 .ctl{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:end;margin-top:22px}
 .ctl label{display:grid;gap:4px;font-size:14px;font-weight:600}
@@ -72,7 +72,7 @@ textarea{width:100%;min-height:220px;font:15px/1.6 Figtree,sans-serif;padding:10
   </div>
   <div class="strip" id="strip"></div>
   <div class="ticks" id="ticks"></div>
-  <div class="key"><span class="sync" id="sync">Saved on this device</span><span><i style="background:var(--job)"></i>Job</span><span><i style="background:var(--brk)"></i>Brew, knit or read</span><span><i style="background:var(--out)"></i>Out</span></div>
+  <div class="key"><span class="sync" id="sync">Saved on this device</span><span><i style="background:var(--job)"></i>Job</span><span><i style="background:var(--pink)"></i>Now</span><span><i style="background:var(--brk)"></i>Brew, knit or read</span><span><i style="background:var(--out)"></i>Out</span></div>
 </div></div>
 
 <div class="band" style="padding-top:0"><div class="wrap">
