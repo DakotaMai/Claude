@@ -102,6 +102,36 @@ h1{font-family:var(--f-display);font-weight:700;font-size:clamp(26px,3.4vw,38px)
 .tab.pulse{animation:tabpulse .9s ease 2}
 @keyframes tabpulse{50%{background:var(--sun);color:var(--sun-ink);border-color:var(--sun)}}
 
+.card.slim{padding:6px 8px;gap:3px}
+.card.slim .tlink{font-size:13px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card.slim .when{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding-left:24px;min-height:22px}
+.card.slim .when .ctx{font-size:11.5px}
+.card.slim .dpick{height:22px;font-size:11.5px}
+.card.slim .add{font-size:11.5px;padding:0 6px}
+.lanes .lane{gap:6px}
+/* Slim Today and Coming up rows (Viki, 12 Dec 2026). */
+.today .pi{padding:5px 8px;gap:8px;align-items:center}
+.today .pi input[type=checkbox]{margin-top:0}
+.today .pi-main{gap:1px}
+.today .pi-main .tlink{font-size:13.5px;line-height:1.3}
+.today .pi .meta{font-size:11px;gap:4px}
+.today .pi-side{flex-direction:row;align-items:center;gap:2px}
+.today .pi-side .mini button{padding:0 3px;font-size:12px}
+.today .pi-side select{padding:1px 2px;font-size:11px}
+.today .plan{gap:4px}
+.today .arow{padding:3px 0 3px 6px;gap:2px 6px}
+.today .arow .t button{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12.5px;line-height:1.3}
+.today .arow .t small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.today .arow .ctl .mini button{min-width:22px;min-height:22px;font-size:12px}
+.today .aday{gap:3px;padding:8px 10px}
+
+/* Compact client boxes now the month-by-client table carries the numbers (Viki, 12 Dec 2026). */
+.hours{grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:8px}
+.hours .meter{padding:7px 10px;gap:4px}
+.hours .meter .mbar{height:4px}
+.hours .meter > .sub{font-size:11px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.hours .meter .row .btn-sm{padding:2px 7px;font-size:11.5px}
+.hours .budwrap{padding-top:4px}
 /* Day at a glance + month by client: the timetable look from the Run to Christmas page (Viki, 12 Dec 2026). */
 .glance{grid-column:1/-1;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 18px;display:flex;flex-direction:column;gap:10px}
 .gl-h{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;border-top:4px solid var(--ink);padding-top:8px}
@@ -458,7 +488,7 @@ table.log tr.total td{font-weight:600;border-top:2px solid var(--ink)}
       <div class="todayhead" id="todayhead"></div>
       <div class="glance" id="glance" aria-label="Your day at a glance"></div>
       <div class="today" id="today"></div>
-      <div class="dayside"><div class="daycard meet" id="meetings" aria-label="Today's meetings"></div><div class="daycard train" id="training" aria-label="Today's training"></div><div class="daycard life2" id="personal" aria-label="Personal tasks today"></div><div class="daycard tidy" id="declutter" aria-label="Declutter today"></div></div>
+      <div class="dayside"><div class="daycard meet" id="meetings" aria-label="Today's meetings"></div><div class="daycard train" id="training" aria-label="Today's training"></div><div class="daycard life2" id="personal" aria-label="Personal tasks today"></div></div>
       <div class="todayfoot" id="todayfoot"></div>
     </section>
     <section class="pane pane-all" aria-label="Everything on your plate">
@@ -845,6 +875,15 @@ function cardHTML(t, opts) {
   if (ah && !planned) tags.unshift(`<span class="tag">Planned ${esc(new Date(ah.date + "T12:00:00").toLocaleDateString(undefined, { weekday: "short" }))}</span>`);
   const dayOpts = (S.ahead || []).map(d => `<option value="${esc(d.date)}"${ah && ah.date === d.date ? " disabled" : ""}>${esc(dayLabel(d.date))}${ah && ah.date === d.date ? " ✓" : ""}</option>`).join("");
   const nextBtn = (opts.delegated || !(S.ahead || []).length) ? "" : `<select class="dpick" data-act="planday" data-id="${esc(t.id)}" aria-label="Plan this task for a day" title="Plan for a day"><option value="" selected disabled hidden>📅 Plan</option>${planned ? "" : `<option value="today">Today</option>`}${dayOpts}</select>`;
+  // Compact card (Viki, 12 Dec 2026): just what the task is and when it's planned for. Everything else is inside (tap the title).
+  if (!opts.delegated) {
+    const when = planned ? `<span class="tag ok">Today</span>` : ah ? `<span class="tag">${esc(dayLabel(ah.date))}</span>` : "";
+    const due = d ? `<span class="tag ${d.tone}">${esc(d.label)}</span>` : "";
+    return `<article class="card slim${planned ? " is-planned" : ""}${picked ? " is-picked" : ""}${timing ? " is-timing" : ""}" draggable="${planned ? "false" : "true"}" data-id="${esc(t.id)}">
+    <div class="card-row">${pick}<button class="tlink" data-act="edit" data-id="${esc(t.id)}" type="button" title="${esc(t.title)}">${esc(t.title)}</button>${addBtn}</div>
+    <div class="when">${when}${due}${when || due ? "" : `<span class="ctx">Not planned</span>`}${nextBtn ? `<span class="icons">${nextBtn}</span>` : ""}</div>
+  </article>`;
+  }
   return `<article class="card${planned ? " is-planned" : ""}${picked ? " is-picked" : ""}${timing ? " is-timing" : ""}" draggable="${planned || opts.delegated ? "false" : "true"}" data-id="${esc(t.id)}">
     <div class="card-row">${pick}<button class="tlink" data-act="edit" data-id="${esc(t.id)}" type="button">${esc(t.title)}</button>${addBtn}</div>
     <div class="meta">${tags.join("")}</div>
@@ -2828,13 +2867,7 @@ renderAll();
     db.doc(P.timer()).onSnapshot(snap => { const d = snap.exists ? snap.data() : null; S.timer = d && d.taskId ? d : null; renderAll(); }, () => {});
     db.collection(P.skinMasks()).onSnapshot(snap => { S.skinMasks = snap.docs.map(x => Object.assign({ id: x.id }, x.data())); S.skinLoaded = true; renderDaySide(); if (document.querySelector("[data-skin-drawer]")) openSkinDrawer(true); }, () => {});
     db.collection(P.skinLog()).orderBy("date", "desc").limit(60).onSnapshot(snap => { S.skinLogs = snap.docs.map(x => Object.assign({ id: x.id }, x.data())); renderDaySide(); if (document.querySelector("[data-skin-drawer]")) openSkinDrawer(true); }, () => {});
-    let declFirst = true;
-    db.doc(P.declutter()).onSnapshot(snap => {
-      if (snap.metadata && snap.metadata.hasPendingWrites) return;
-      const x = snap.exists ? snap.data() : null; declMerge(x); S.declLoaded = true;
-      if (declEnsure() && declFirst) saveDecl(); else renderDeclutter();
-      declFirst = false;
-    }, () => {});
+    // Declutter card removed (Viki, 12 Dec 2026). Its jobs stay saved in data/users/<id>/declutter for the Saturday reset.
     db.doc(P.habits()).onSnapshot(snap => { const d = snap.exists ? snap.data() : null; S.habitLog = (d && d.log) || {}; renderToday(); }, () => {});
     db.doc(P.asks()).onSnapshot(snap => { const d = snap.exists ? snap.data() : null; S.asks = (d && Array.isArray(d.items)) ? d.items : []; if (!(document.activeElement && document.activeElement.id === "askText")) renderToday(); }, () => {});
     subscribeMonth();
