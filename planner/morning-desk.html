@@ -140,6 +140,7 @@ h1{font-family:var(--f-display);font-weight:700;font-size:clamp(26px,3.4vw,38px)
 .gl-strip{position:relative;height:34px;background:var(--sunk);border-radius:4px;overflow:hidden}
 .gl-seg{position:absolute;top:0;bottom:0;border-right:2px solid var(--surface)}
 .gl-seg.done{opacity:.35}
+.glance{--house:#8b5e3c}
 .gl-seg.meet{background:repeating-linear-gradient(135deg,var(--ink) 0 6px,color-mix(in srgb,var(--ink) 80%,transparent) 6px 9px)}
 .gl-seg.pers{background:var(--c0);opacity:.55}
 .gl-end{position:absolute;top:0;bottom:0;border-left:2px dashed var(--ink)}
@@ -638,7 +639,7 @@ function setDone(id, done) {
 let planQueue = Promise.resolve(), planPending = 0;
 function savePlan() {
   if (!canSave()) return;
-  const data = { date: todayKey, ids: S.plan.ids.slice(), mins: Object.assign({}, S.plan.mins || {}), carried: !!S.plan.carried, lifeDone: (S.plan.lifeDone || []).slice(), updatedAt: new Date().toISOString() };
+  const data = { date: todayKey, ids: S.plan.ids.slice(), mins: Object.assign({}, S.plan.mins || {}), carried: !!S.plan.carried, lifeDone: (S.plan.lifeDone || []).slice(), house: (S.plan.house || []).slice(), updatedAt: new Date().toISOString() };
   planPending++;
   planQueue = planQueue.then(() => db.doc(P.plan(todayKey)).set(data)).catch(fail("save today's list")).finally(() => { planPending--; });
 }
@@ -1194,16 +1195,25 @@ function glanceHTML() {
   const spare = ["#e4002b", "#d97706", "#db2777", "#0891b2", "#65a30d", "#7c3aed"], taken = new Map(), dayCol = {};
   [...new Set(planTasks.map(t => clientName(t.client)))].forEach(n => { let col = colorFor(n); if (taken.has(col) || col === "var(--c0)") col = spare.find(x => !taken.has(x)) || col; taken.set(col, n); dayCol[n] = col; });
   let cur = ws;
+  const fit = (dur) => { for (let moved = true; moved;) { moved = false; for (const b of busy) if (b[0] < cur + dur && b[1] > cur) { cur = b[1]; moved = true; } } };
+  // House basics woven into the day: the washing goes on before work, the middle ones become the breaks
+  // between stretches of work, the hoover goes round once the work is done.
+  const houseDone = S.plan.house || [], hb = houseBasics();
+  const house = (h, s) => items.push({ s, e: s + h[1] * MIN, kind: "house", done: houseDone.includes(h[0]), title: h[0], sub: "house", col: "var(--house)", house: h[0] });
+  hb.filter(h => h[2] === "start").forEach(h => { const d = h[1] * MIN; let s0 = ws - d; for (let moved = true; moved;) { moved = false; for (const b of busy) if (b[0] < s0 + d && b[1] > s0) { s0 = b[0] - d; moved = true; } } house(h, s0); });
+  const mids = hb.filter(h => h[2] === "mid"); let since = 0;
   planTasks.forEach(t => {
+    if (since >= 90 && mids.length) { const h = mids.shift(), dur = h[1] * MIN; fit(dur); house(h, cur); cur += dur; since = 0; }
     const dur = planMins(S.plan, t) * MIN;
-    for (let moved = true; moved;) { moved = false; for (const b of busy) if (b[0] < cur + dur && b[1] > cur) { cur = b[1]; moved = true; } }
+    fit(dur);
     items.push({ s: cur, e: cur + dur, kind: "task", done: t.status === "done", title: t.title, sub: clientName(t.client) + (t.project ? " · " + t.project : ""), col: dayCol[clientName(t.client)], id: t.id });
-    cur += dur;
+    cur += dur; since += dur / MIN;
   });
+  mids.concat(hb.filter(h => h[2] === "end")).forEach(h => { const dur = h[1] * MIN; fit(dur); house(h, cur); cur += dur; });
   items.sort((a, b) => a.s - b.s);
   const a = Math.min(ws, ...items.map(x => x.s)), z = Math.max(we, ...items.map(x => x.e)), span = z - a || 1;
   const now = Date.now(), pct = (v) => ((v - a) / span * 100).toFixed(2);
-  const segs = items.map(x => `<span class="gl-seg${x.kind === "meet" ? " meet" : x.kind === "pers" ? " pers" : ""}${x.done ? " done" : ""}" style="left:${pct(x.s)}%;width:${((x.e - x.s) / span * 100).toFixed(2)}%;${x.kind === "task" ? `background:${x.col}` : ""}" title="${esc(hmm(x.s) + " " + x.title)}"></span>`).join("");
+  const segs = items.map(x => `<span class="gl-seg${x.kind === "meet" ? " meet" : x.kind === "pers" ? " pers" : ""}${x.done ? " done" : ""}" style="left:${pct(x.s)}%;width:${((x.e - x.s) / span * 100).toFixed(2)}%;${x.kind === "task" || x.kind === "house" ? `background:${x.col}` : ""}" title="${esc(hmm(x.s) + " " + x.title)}"></span>`).join("");
   const ticks = []; for (let h = Math.ceil(a / 3600000) * 3600000; h <= z; h += 3600000) ticks.push(h);
   const step = ticks.length > 8 ? 2 : 1;
   const tickHTML = ticks.filter((_, i) => i % step === 0).map(h => `<span style="left:${pct(h)}%">${hmm(h)}</span>`).join("");
@@ -1212,14 +1222,19 @@ function glanceHTML() {
   const rows = items.map(x => {
     const isCur = now >= x.s && now < x.e;
     const lateRow = x.kind === "task" && !x.done && x.e > we;
-    return `<div class="gl-item${x.done ? " done" : ""}${x.kind === "pers" ? " pers" : ""}${isCur ? " cur" : ""}${lateRow ? " late" : ""}"><span class="t">${hmm(x.s)}</span><span class="c" style="background:${x.col}"></span><span class="w">${x.id ? `<button class="tlink" data-act="edit" data-id="${esc(x.id)}" type="button">${esc(x.title)}</button>` : esc(x.title)}${x.sub ? `<span class="n">${esc(x.sub)}</span>` : ""}</span><span class="h">${fmtMins((x.e - x.s) / MIN)}</span></div>`;
+    return `<div class="gl-item${x.done ? " done" : ""}${x.kind === "pers" ? " pers" : ""}${isCur ? " cur" : ""}${lateRow ? " late" : ""}"><span class="t">${hmm(x.s)}</span><span class="c" style="background:${x.col}"></span><span class="w">${x.id ? `<button class="tlink" data-act="edit" data-id="${esc(x.id)}" type="button">${esc(x.title)}</button>` : x.house ? `<button class="tlink" data-act="house" data-name="${esc(x.house)}" type="button" aria-pressed="${x.done}" title="${x.done ? "Mark not done" : "Tick it off"}">${x.done ? "✓ " : ""}${esc(x.title)}</button>` : esc(x.title)}${x.sub ? `<span class="n">${esc(x.sub)}</span>` : ""}</span><span class="h">${fmtMins((x.e - x.s) / MIN)}</span></div>`;
   }).join("");
   const clients = [...new Set(planTasks.map(t => clientName(t.client)))];
-  const key = clients.map(n => `<span><i style="background:${dayCol[n]}"></i>${esc(n)}</span>`).join("") + (meets.some(m => !m.personal) ? `<span><i style="background:var(--ink)"></i>Calls and visits</span>` : "") + (items.some(x => x.kind === "pers") ? `<span><i style="background:var(--c0)"></i>Personal and training</span>` : "");
+  const key = clients.map(n => `<span><i style="background:${dayCol[n]}"></i>${esc(n)}</span>`).join("") + (meets.some(m => !m.personal) ? `<span><i style="background:var(--ink)"></i>Calls and visits</span>` : "") + (items.some(x => x.kind === "pers") ? `<span><i style="background:var(--c0)"></i>Personal and training</span>` : "") + (items.some(x => x.kind === "house") ? `<span><i style="background:var(--house)"></i>House basics (tap to tick)</span>` : "");
   return `<div class="gl-h"><h2>Your day</h2><span>${fmtMins(taskMins)} of tasks${meetMins ? ` · ${fmtMins(meetMins)} of calls` : ""} · work block ${hmm(ws)}–${hmm(we)}${late.length ? ` · runs to ${hmm(Math.max(...late.map(x => x.e)))}` : ""}</span></div>
     <div><div class="gl-strip">${segs}<span class="gl-end" style="left:${pct(we)}%" title="End of your work block"></span>${now >= a && now <= z ? `<span class="gl-now" style="left:${pct(now)}%"></span>` : ""}</div><div class="gl-ticks">${tickHTML}</div></div>
     <div class="gl-key">${key}</div>
     <div class="gl-list">${rows}</div>`;
+}
+// Everyday house jobs for working days: [job, minutes, when] where when is start (before work), mid (a break) or end.
+function houseBasics() {
+  const c = cfg().houseBasics;
+  return Array.isArray(c) ? c.filter(h => Array.isArray(h) && h[0]) : [["Put a load of washing on", 10, "start"], ["Wash up", 15, "mid"], ["Hang the washing out", 10, "mid"], ["Run the hoover round", 15, "end"]];
 }
 function renderGlance() { const g = $("glance"); if (!g) return; const h = restDay() ? "" : glanceHTML(); g.innerHTML = h; g.hidden = !h; }
 
@@ -2506,6 +2521,7 @@ document.addEventListener("click", async (ev) => {
   if (act.startsWith("skin") && skinAct(act, el)) return;
   switch (act) {
     case "add": addMany([id]); break;
+    case "house": { const n = el.dataset.name, h = S.plan.house || (S.plan.house = []); const k = h.indexOf(n); if (k >= 0) h.splice(k, 1); else h.push(n); savePlan(); renderGlance(); break; }
     case "amove": moveTask(id, el.dataset.from, el.dataset.to); break;
     case "addahead": { const d0 = (S.ahead || [])[0]; if (!d0) break; const t = getTask(id); if (t && t.status === "suggested") updateTask(id, { status: "open" }); if (!d0.ids.includes(id)) d0.ids.push(id); saveAhead(d0); renderAll(); toast(`Added to ${dayLabel(d0.date)}.`); break; }
     case "aup": { const d = (S.ahead || []).find(x => x.date === el.dataset.date); if (!d) break; const k = d.ids.indexOf(id); if (k > 0) { [d.ids[k - 1], d.ids[k]] = [d.ids[k], d.ids[k - 1]]; saveAhead(d); renderToday(); } break; }
@@ -2778,7 +2794,7 @@ function subscribeDay() {
     if (key !== todayKey) return;
     if ((snap.metadata && snap.metadata.hasPendingWrites) || planPending > 0) return;
     const d = snap.exists ? snap.data() : null;
-    S.planRaw = d; S.plan = { ids: d && Array.isArray(d.ids) ? d.ids.slice() : [], mins: (d && d.mins) || {}, carried: !!(d && d.carried), lifeDone: d && Array.isArray(d.lifeDone) ? d.lifeDone.slice() : [] };
+    S.planRaw = d; S.plan = { ids: d && Array.isArray(d.ids) ? d.ids.slice() : [], mins: (d && d.mins) || {}, carried: !!(d && d.carried), lifeDone: d && Array.isArray(d.lifeDone) ? d.lifeDone.slice() : [], house: d && Array.isArray(d.house) ? d.house.slice() : [] };
     S.loaded.plan = true; tryCarry(); renderAll(); migrate();
   }, fail("load today's list"));
   db.collection(P.plans()).orderBy("date", "desc").limit(5).get().then(q => {
@@ -2793,7 +2809,7 @@ function subscribeDay() {
       if (key !== todayKey || (snap.metadata && snap.metadata.hasPendingWrites) || aheadPending[day.date] > 0) return;
       const d = snap.exists ? snap.data() : null;
       i = (S.ahead || []).findIndex(x => x.date === day.date); if (i < 0) return;
-      S.ahead[i] = { date: day.date, ids: d && Array.isArray(d.ids) ? d.ids.slice() : [], mins: (d && d.mins) || {}, lifeDone: d && Array.isArray(d.lifeDone) ? d.lifeDone.slice() : [] };
+      S.ahead[i] = { date: day.date, ids: d && Array.isArray(d.ids) ? d.ids.slice() : [], mins: (d && d.mins) || {}, lifeDone: d && Array.isArray(d.lifeDone) ? d.lifeDone.slice() : [], house: d && Array.isArray(d.house) ? d.house.slice() : [] };
       renderToday(); renderEverything();
     }, fail("load the next days' lists")));
   });
@@ -2810,7 +2826,7 @@ function checkNewDay() {
   if (k === todayKey) return;
   const yesterday = { date: todayKey, ids: S.plan.ids.slice() };
   todayKey = k; const newMonth = syncMonth();
-  S.plan = { ids: [], mins: {}, lifeDone: [] }; S.planRaw = null; S.prevLoaded = false; S.prevPlan = yesterday.ids.length ? yesterday : S.prevPlan;
+  S.plan = { ids: [], mins: {}, lifeDone: [], house: [] }; S.planRaw = null; S.prevLoaded = false; S.prevPlan = yesterday.ids.length ? yesterday : S.prevPlan;
   S.sel.clear(); S.check = { status: "idle" };
   if (canSave()) { if (newMonth) subscribeMonth(); subscribeDay(); }
   S.train = null; S.day = null; loadTraining();
