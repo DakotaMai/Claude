@@ -157,7 +157,8 @@ h1{font-family:var(--f-display);font-weight:700;font-size:clamp(26px,3.4vw,38px)
 .gl-item .c{width:10px;height:10px;align-self:center}
 .gl-item .h{font-family:var(--f-mono);color:var(--muted);font-size:12px;white-space:nowrap}
 .gl-item .n{display:block;font-size:12.5px;color:var(--muted)}
-.gl-item.done .w{text-decoration:line-through;color:var(--muted)}
+.gl-item.done .w,.gl-item.done .w .tlink{text-decoration:line-through;color:var(--muted)}
+.gl-tick{display:flex;gap:8px;align-items:baseline}.gl-tick input{flex:none;width:16px;height:16px;margin:0;align-self:center;accent-color:var(--ink)}.gl-tick label{cursor:pointer}.gl-tick + .n{padding-left:24px}
 .gl-item.pers{color:var(--muted)}
 .gl-item.cur{background:color-mix(in srgb,var(--crit) 8%,transparent);box-shadow:inset 0 -2px 0 var(--crit)}
 .gl-item.late .h{color:var(--crit)}
@@ -1222,10 +1223,10 @@ function glanceHTML() {
   const rows = items.map(x => {
     const isCur = now >= x.s && now < x.e;
     const lateRow = x.kind === "task" && !x.done && x.e > we;
-    return `<div class="gl-item${x.done ? " done" : ""}${x.kind === "pers" ? " pers" : ""}${isCur ? " cur" : ""}${lateRow ? " late" : ""}"><span class="t">${hmm(x.s)}</span><span class="c" style="background:${x.col}"></span><span class="w">${x.id ? `<button class="tlink" data-act="edit" data-id="${esc(x.id)}" type="button">${esc(x.title)}</button>` : x.house ? `<button class="tlink" data-act="house" data-name="${esc(x.house)}" type="button" aria-pressed="${x.done}" title="${x.done ? "Mark not done" : "Tick it off"}">${x.done ? "✓ " : ""}${esc(x.title)}</button>` : esc(x.title)}${x.sub ? `<span class="n">${esc(x.sub)}</span>` : ""}</span><span class="h">${fmtMins((x.e - x.s) / MIN)}</span></div>`;
+    return `<div class="gl-item${x.done ? " done" : ""}${x.kind === "pers" ? " pers" : ""}${isCur ? " cur" : ""}${lateRow ? " late" : ""}"><span class="t">${hmm(x.s)}</span><span class="c" style="background:${x.col}"></span><span class="w">${x.id ? `<span class="gl-tick"><input type="checkbox" id="gl-${esc(x.id)}" data-act="toggle" data-id="${esc(x.id)}" ${x.done ? "checked" : ""} aria-label="Done: ${esc(x.title)}"><button class="tlink" data-act="edit" data-id="${esc(x.id)}" type="button">${esc(x.title)}</button></span>` : x.house ? `<span class="gl-tick"><input type="checkbox" id="glh-${esc(x.house)}" data-act="house" data-name="${esc(x.house)}" ${x.done ? "checked" : ""}><label for="glh-${esc(x.house)}">${esc(x.title)}</label></span>` : esc(x.title)}${x.sub ? `<span class="n">${esc(x.sub)}</span>` : ""}</span><span class="h">${fmtMins((x.e - x.s) / MIN)}</span></div>`;
   }).join("");
   const clients = [...new Set(planTasks.map(t => clientName(t.client)))];
-  const key = clients.map(n => `<span><i style="background:${dayCol[n]}"></i>${esc(n)}</span>`).join("") + (meets.some(m => !m.personal) ? `<span><i style="background:var(--ink)"></i>Calls and visits</span>` : "") + (items.some(x => x.kind === "pers") ? `<span><i style="background:var(--c0)"></i>Personal and training</span>` : "") + (items.some(x => x.kind === "house") ? `<span><i style="background:var(--house)"></i>House basics (tap to tick)</span>` : "");
+  const key = clients.map(n => `<span><i style="background:${dayCol[n]}"></i>${esc(n)}</span>`).join("") + (meets.some(m => !m.personal) ? `<span><i style="background:var(--ink)"></i>Calls and visits</span>` : "") + (items.some(x => x.kind === "pers") ? `<span><i style="background:var(--c0)"></i>Personal and training</span>` : "") + (items.some(x => x.kind === "house") ? `<span><i style="background:var(--house)"></i>House basics</span>` : "");
   return `<div class="gl-h"><h2>Your day</h2><span>${fmtMins(taskMins)} of tasks${meetMins ? ` · ${fmtMins(meetMins)} of calls` : ""} · work block ${hmm(ws)}–${hmm(we)}${late.length ? ` · runs to ${hmm(Math.max(...late.map(x => x.e)))}` : ""}</span></div>
     <div><div class="gl-strip">${segs}<span class="gl-end" style="left:${pct(we)}%" title="End of your work block"></span>${now >= a && now <= z ? `<span class="gl-now" style="left:${pct(now)}%"></span>` : ""}</div><div class="gl-ticks">${tickHTML}</div></div>
     <div class="gl-key">${key}</div>
