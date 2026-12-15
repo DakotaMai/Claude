@@ -689,6 +689,7 @@ function clockText() {
   return `${Math.floor(s / 3600)}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
 }
 setInterval(() => { const c = $("clock"); if (c) c.textContent = clockText(); }, 1000);
+setInterval(() => { if (typeof renderGlance === "function") renderGlance(); }, 60000);
 
 /* ---------- clients ---------- */
 function defFor(name) {
@@ -1203,11 +1204,24 @@ function glanceHTML() {
   const house = (h, s) => items.push({ s, e: s + h[1] * MIN, kind: "house", done: houseDone.includes(h[0]), title: h[0], sub: "house", col: "var(--house)", house: h[0] });
   hb.filter(h => h[2] === "start").forEach(h => { const d = h[1] * MIN; let s0 = ws - d; for (let moved = true; moved;) { moved = false; for (const b of busy) if (b[0] < s0 + d && b[1] > s0) { s0 = b[0] - d; moved = true; } } house(h, s0); });
   const mids = hb.filter(h => h[2] === "mid"); let since = 0;
-  planTasks.forEach(t => {
+  const task = (t, s, e, done) => items.push({ s, e, kind: "task", done, title: t.title, sub: clientName(t.client) + (t.project ? " · " + t.project : ""), col: dayCol[clientName(t.client)], id: t.id });
+  // Ticked today: shown where it really happened, ending when you ticked it, in the order you ticked them.
+  // Everything still open is then laid out from there, so finishing early (or late) shuffles the rest of the day.
+  const tickedAt = (t) => t.status === "done" && t.doneDate === todayKey && t.doneAt ? Date.parse(t.doneAt) : NaN;
+  const doneT = planTasks.filter(t => !isNaN(tickedAt(t))).sort((x, y) => tickedAt(x) - tickedAt(y));
+  let lastDone = ws;
+  doneT.forEach(t => { const e = tickedAt(t), s0 = Math.min(e - 5 * MIN, Math.max(lastDone, e - planMins(S.plan, t) * MIN)); task(t, s0, e, true); lastDone = Math.max(lastDone, e); });
+  cur = Math.max(ws, lastDone);
+  let first = true;
+  planTasks.filter(t => isNaN(tickedAt(t))).forEach(t => {
     if (since >= 90 && mids.length) { const h = mids.shift(), dur = h[1] * MIN; fit(dur); house(h, cur); cur += dur; since = 0; }
-    const dur = planMins(S.plan, t) * MIN;
+    const dur = planMins(S.plan, t) * MIN, done = t.status === "done";
     fit(dur);
-    items.push({ s: cur, e: cur + dur, kind: "task", done: t.status === "done", title: t.title, sub: clientName(t.client) + (t.project ? " · " + t.project : ""), col: dayCol[clientName(t.client)], id: t.id });
+    // The next open task's slot has already gone by: what's left starts from now instead.
+    const nowMs = Date.now();
+    if (first && !done && nowMs > cur + dur) { cur = Math.ceil(nowMs / (5 * MIN)) * 5 * MIN; fit(dur); }
+    if (!done) first = false;
+    task(t, cur, cur + dur, done);
     cur += dur; since += dur / MIN;
   });
   mids.concat(hb.filter(h => h[2] === "end")).forEach(h => { const dur = h[1] * MIN; fit(dur); house(h, cur); cur += dur; });
