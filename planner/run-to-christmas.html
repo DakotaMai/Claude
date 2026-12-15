@@ -68,18 +68,18 @@ td.note{white-space:normal;text-align:left;color:var(--mute);font-size:14px}
 <div class="band"><div class="wrap">
   <div class="top">
     <div>
-      <h1>8 working days left, and Leighton gets most of them</h1>
-      <p class="lede">From Mon 14 to Wed 23 Dec, with the 24th off. After the visits, calls and fixed jobs, about 21 hours are left for Leighton. That puts Leighton at roughly 33h for December, under the 40h aim, with room for Mike's ad hoc requests.</p>
+      <h1>6 working days left, and Leighton still gets the most</h1>
+      <p class="lede">From Wed 16 to Wed 23 Dec, with the 24th off. Monday and Tuesday went to Leighton (4.3h, two evenings), the Tractair pack (1h, by email, no call) and Quirk (2.7h). Quirk's scorecard back end now takes 3h from Leighton next week, leaving about 12h for Leighton: roughly 29h for December, under the 40h aim, with room for Mike's ad hoc requests.</p>
     </div>
     <div class="figs">
-      <div class="fig"><b>8</b><span>working days</span></div>
+      <div class="fig"><b>6</b><span>working days</span></div>
       <div class="fig"><b id="fTot">46h</b><span>planned</span></div>
       <div class="fig"><b id="fLv">21h</b><span>for Leighton</span></div>
     </div>
   </div>
   <div class="key" id="key"></div>
   <div class="days" id="days"></div>
-  <p class="capnote">Dashed line: a normal 5.5h day (12:00–17:30 after training).</p>
+  <p class="capnote">Dashed line: a normal 5.5h day. You start around midday now, so finishing after 6pm is fine.</p>
 </div></div>
 
 <div class="band" style="padding-top:0"><div class="wrap">
@@ -91,7 +91,7 @@ td.note{white-space:normal;text-align:left;color:var(--mute);font-size:14px}
   <div>
     <h2>December by client</h2>
     <div class="scroll"><table>
-      <thead><tr><th>Client</th><th>Logged to 11 Dec</th><th>Planned</th><th>December</th><th class="hide-s">Budget</th></tr></thead>
+      <thead><tr><th>Client</th><th>Logged to 15 Dec</th><th>Planned</th><th>December</th><th class="hide-s">Budget</th></tr></thead>
       <tbody id="cl"></tbody>
       <tfoot><tr><td>Total</td><td id="tL"></td><td id="tP"></td><td id="tD"></td><td class="hide-s"></td></tr></tfoot>
     </table></div>
@@ -99,37 +99,29 @@ td.note{white-space:normal;text-align:left;color:var(--mute);font-size:14px}
   <div>
     <h2>To confirm</h2>
     <ul class="check">
-      <li><b>Monday is the long day.</b> Send the Tractair pack before you leave for Vicki at 11:30. You'll have your laptop, but don't leave a 2:30 deadline to a café table.</li>
+      <li><b>Call James White.</b> Still to do: his OK on resetting the engagement scores (and who runs the website) unblocks the lead scoring.</li>
+      <li><b>Quirk's links aren't safe to share yet.</b> The contact form says "Message sent" but captures nothing, and /franchise-follow-up doesn't load. First job on Wednesday.</li>
       <li><b>Coffee with Lee's wife, Thu afternoon</b> is provisional and not on your calendar yet. I've logged it as Ember biz dev; tell me if it's Authentic.</li>
-      <li><b>Joe's Prosperity copy</b> is due early next week. If it's late, the segmentation moves from Tuesday to Thursday.</li>
+      <li><b>Joe's Prosperity copy</b> was chased today. The segmentation now sits with Friday's send; if the copy still isn't in by Thursday, the send moves.</li>
+      <li><b>MK closure check:</b> the first MK lead after 6pm Friday should show mk_closed "yes". A two-minute look on Saturday or first thing Monday.</li>
       <li><b>Quiet week from Mike?</b> Wed 23 afternoon is the easiest half day to give back.</li>
     </ul>
   </div>
 </div></div>
 
-<div class="band" style="padding-top:0"><div class="wrap"><p class="foot">Updated Fri 11 Dec from the Morning Desk's logged time, budgets, open tasks and your calendar screenshots. It's a plan to work from, not a live view: Morning Desk stays the record.</p></div></div>
+<div class="band" style="padding-top:0"><div class="wrap"><p class="foot">Updated Tue 15 Dec from the Morning Desk's logged time, budgets, open tasks and your calendar screenshots. It's a plan to work from, not a live view: Morning Desk stays the record.</p></div></div>
 
 <script>
 {
 const K={lv:["Leighton","var(--lv)"],cl:["Other client work","var(--cl)"],mt:["Visits and calls","var(--mt)"],ad:["Planning, admin and biz dev","var(--ad)"]};
 const D=[
- {d:"Mon 14",s:"Build day, no training",tag:"Vicki's visit 11:30–2:30 (laptop with you), Tractair pack due 2:30. Lee's 1pm check-in is coming out or moving",i:[
-  ["09:00","cl","Tractair: finish the video and handbook, send before you leave",2],
-  ["09:45","ad","Nat co-working",.25],
-  ["11:30","mt","Vicki Handley visit",3],
-  ["14:30","lv","Leighton",1.5],
-  ["16:00","ad","Planning",.5]]},
- {d:"Tue 15",s:"Call day",tag:"Training 9–12",i:[
-  ["12:00","ad","Planning",.5],
-  ["12:30","cl","Anchor Point December block",1],
-  ["13:30","ad","Vertebrae: send Sam the second invoice",.25],
-  ["13:45","cl","Prosperity: segmentation for the first send (once Joe's copy is in)",1],
-  ["14:45","lv","Leighton",2.75]]},
- {d:"Wed 16",s:"Build day",tag:"Run club 6:15pm, so training may drop (confirmed Monday when the week's plan comes in). If it does, the morning is spare",i:[
-  ["12:00","ad","Planning",.5],
-  ["12:30","cl","Vicki: finish the landing page and subdomain",1],
-  ["13:30","ad","Biz dev: fill February (due Fri)",1],
-  ["14:30","lv","Leighton",3]]},
+ {d:"Wed 16",s:"Build day",tag:"Run club 6:15pm. Quirk's broken links first",i:[
+  ["12:00","ad","Planning, and reply to Kelly about the Accentuate welcome emails",.5],
+  ["12:30","cl","Quirk: fix the contact form and /franchise-follow-up, finish Vicki's landing page and subdomain",1.5],
+  ["14:00","cl","Anchor Point December block (from Tue)",1],
+  ["15:00","ad","Vertebrae: send Sam the second invoice (from Tue)",.25],
+  ["15:15","ad","Biz dev: fill February (due Fri)",1],
+  ["16:15","lv","Leighton",1.75]]},
  {d:"Thu 17",s:"Call day",tag:"Training 9–12",i:[
   ["12:00","mt","Call with Paula and Alexa (AD Comms)",.5],
   ["12:30","ad","Planning",.5],
@@ -138,23 +130,25 @@ const D=[
   ["15:30","cl","Michelle: import part 2 of her data",.5],
   ["16:00","cl","Civic: upload Caroline's contacts",.75],
   ["16:45","lv","Leighton",.75]]},
- {d:"Fri 18",s:"Build day",tag:"Training 9–12, Prosperity first send goes out",i:[
+ {d:"Fri 18",s:"Build day",tag:"Training 9–12, Prosperity first send goes out. First MK lead after 6pm: check mk_closed",i:[
   ["12:00","ad","Planning",.5],
   ["12:30","mt","Michelle handover, 1pm at the Robin Hood, with travel",1.5],
-  ["14:00","cl","Prosperity: check Scott and Andrew's build, first send",1],
-  ["15:00","lv","Leighton",2.5]]},
- {d:"Mon 21",s:"Build day",tag:"Nat 9:45, chiro 10:00",i:[
+  ["14:00","cl","Prosperity: segmentation, check Scott and Andrew's build, first send (2h max)",2],
+  ["16:00","lv","Leighton",2]]},
+ {d:"Mon 21",s:"Build day",tag:"Nat 9:45, chiro 10:00. First weekly MK routing check lands 8:31",i:[
   ["09:45","ad","Nat co-working",.25],
   ["10:00","off","Chiro",0],
   ["12:00","ad","Planning",.5],
   ["12:30","cl","Doorfit: link GHL back to Google (if access is in)",.5],
   ["13:00","mt","Lee check-in, 15 min (Authentic)",.25],
-  ["13:15","lv","Leighton",4.25]]},
+  ["13:15","cl","Quirk: scorecard back end (dynamic tags, lists, pipeline)",2],
+  ["15:15","lv","Leighton",2.25]]},
  {d:"Tue 22",s:"Call day",tag:"Training 9–12",i:[
   ["12:00","ad","Planning",.5],
   ["12:30","ad","Biz dev: February follow-ups",.5],
   ["13:00","cl","GOAT: John's strategy hours",1],
-  ["14:00","lv","Leighton",3.5]]},
+  ["14:00","cl","Quirk: test emails, publish once Vicki signs off, start her client hub",1],
+  ["15:00","lv","Leighton",2.5]]},
  {d:"Wed 23",s:"Last working day",tag:"Training 9–12, nails at 2pm",i:[
   ["12:00","ad","Planning and month-end invoices (Leighton, Authentic, GOAT, Prosperity)",1.5],
   ["13:30","lv","Leighton",.5],
@@ -162,17 +156,17 @@ const D=[
   ["14:30","lv","Leighton, wrap up before the break",2.5]]}
 ];
 const C=[
- ["Leighton Vans",11.83,"lv","40h aim"],
+ ["Leighton Vans",16.5,"lv","40h aim"],
  ["Authentic (Lee)",7.63,"Authentic","14h"],
- ["Tractair",5.08,"Tractair",""],
- ["Vicki Handley",.33,"Vicki","ad hoc"],
+ ["Tractair",6.08,"Tractair",""],
+ ["Vicki Handley (Quirk)",3,"Vicki","ad hoc"],
  ["Goat (John Mckie)",4.08,"GOAT","8h max"],
  ["Prosperity Wealth",3,"Prosperity","9.5h max"],
  ["Michelle Mills-Porter",2.92,"Michelle","4h project"],
- ["Accentuate",9.92,null,"7h"],
+ ["Accentuate",12.08,null,"7h"],
  ["Vertebrae Social",2.92,null,"2.9h"],
  ["AD Communications",.25,"ADC",""],
- ["Ember & admin",9.67,"admin",""]
+ ["Ember & admin",9.92,"admin",""]
 ];
 const f=h=>{const m=Math.round(h*60);return m<60?m+"m":Math.floor(m/60)+"h"+(m%60?String(m%60).padStart(2,"0"):"")};
 const n1=h=>(Math.round(h*10)/10).toFixed(1);
@@ -196,7 +190,7 @@ document.getElementById("tt").innerHTML=D.map(d=>{
 const P={lv:0,ADC:0,Authentic:0,Tractair:0,Vicki:0,GOAT:0,Prosperity:0,Michelle:0,admin:0};
 D.forEach(d=>d.i.forEach(([,k,l,h])=>{
  if(k==="lv")P.lv+=h;else if(k==="ad")P.admin+=h;else if(k==="off")return;
- else{const m=/coffee/i.test(l)?"admin":/Paula/.test(l)?"ADC":/Anchor|Lee|Civic|Doorfit/.test(l)?"Authentic":/Tractair/.test(l)?"Tractair":/Vicki/.test(l)?"Vicki":/GOAT/.test(l)?"GOAT":/Prosperity/.test(l)?"Prosperity":/Michelle/.test(l)?"Michelle":null;if(m)P[m]+=h}
+ else{const m=/coffee/i.test(l)?"admin":/Paula/.test(l)?"ADC":/Anchor|Lee|Civic|Doorfit/.test(l)?"Authentic":/Tractair/.test(l)?"Tractair":/Vicki|Quirk/.test(l)?"Vicki":/GOAT/.test(l)?"GOAT":/Prosperity/.test(l)?"Prosperity":/Michelle/.test(l)?"Michelle":null;if(m)P[m]+=h}
 }));
 let L=0,PP=0;
 document.getElementById("cl").innerHTML=C.map(([name,log,k,bud])=>{
