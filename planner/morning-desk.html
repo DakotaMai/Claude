@@ -1183,7 +1183,9 @@ function dareHTML() {
 // start of the work block around them. A picture of the plan, not a schedule: the list below stays the one you edit.
 const hmm = (ms) => { const d = new Date(ms); return pad(d.getHours()) + ":" + pad(d.getMinutes()); };
 function glanceHTML() {
-  const planTasks = S.plan.ids.map(getTask).filter(t => t && clientName(t.client) !== "Personal");
+  // Personal tasks (lunch, errands) sit in the day too, in grey, so ticking them reshuffles the rest; they don't count as work.
+  const planTasks = S.plan.ids.map(getTask).filter(Boolean);
+  const isPers = (t) => clientName(t.client) === "Personal", workTasks = planTasks.filter(t => !isPers(t));
   const d = S.day && S.day.date === todayKey ? S.day : null;
   const meets = d ? d.meetings : [];
   const tr = S.train && S.train.date === todayKey ? S.train.events : [];
@@ -1195,7 +1197,8 @@ function glanceHTML() {
   tr.forEach(e => { if (e.startMs) items.push({ s: e.startMs, e: e.startMs + 60 * MIN, kind: "pers", title: e.title, sub: "training", col: "var(--c0)" }); });
   // Each of the day's clients gets its own colour: its lane colour if no other client today shares it, else a spare.
   const spare = ["#e4002b", "#d97706", "#db2777", "#0891b2", "#65a30d", "#7c3aed"], taken = new Map(), dayCol = {};
-  [...new Set(planTasks.map(t => clientName(t.client)))].forEach(n => { let col = colorFor(n); if (taken.has(col) || col === "var(--c0)") col = spare.find(x => !taken.has(x)) || col; taken.set(col, n); dayCol[n] = col; });
+  dayCol.Personal = "var(--c0)";
+  [...new Set(workTasks.map(t => clientName(t.client)))].forEach(n => { let col = colorFor(n); if (taken.has(col) || col === "var(--c0)") col = spare.find(x => !taken.has(x)) || col; taken.set(col, n); dayCol[n] = col; });
   let cur = ws;
   const fit = (dur) => { for (let moved = true; moved;) { moved = false; for (const b of busy) if (b[0] < cur + dur && b[1] > cur) { cur = b[1]; moved = true; } } };
   // House basics woven into the day: the washing goes on before work, the middle ones become the breaks
@@ -1232,15 +1235,15 @@ function glanceHTML() {
   const ticks = []; for (let h = Math.ceil(a / 3600000) * 3600000; h <= z; h += 3600000) ticks.push(h);
   const step = ticks.length > 8 ? 2 : 1;
   const tickHTML = ticks.filter((_, i) => i % step === 0).map(h => `<span style="left:${pct(h)}%">${hmm(h)}</span>`).join("");
-  const taskMins = planTasks.reduce((n, t) => n + planMins(S.plan, t), 0), meetMins = plannedMeetingMins();
+  const taskMins = workTasks.reduce((n, t) => n + planMins(S.plan, t), 0), meetMins = plannedMeetingMins();
   const late = items.filter(x => x.kind === "task" && x.e > we);
   const rows = items.map(x => {
     const isCur = now >= x.s && now < x.e;
     const lateRow = x.kind === "task" && !x.done && x.e > we;
     return `<div class="gl-item${x.done ? " done" : ""}${x.kind === "pers" ? " pers" : ""}${isCur ? " cur" : ""}${lateRow ? " late" : ""}"><span class="t">${hmm(x.s)}</span><span class="c" style="background:${x.col}"></span><span class="w">${x.id ? `<span class="gl-tick"><input type="checkbox" id="gl-${esc(x.id)}" data-act="toggle" data-id="${esc(x.id)}" ${x.done ? "checked" : ""} aria-label="Done: ${esc(x.title)}"><button class="tlink" data-act="edit" data-id="${esc(x.id)}" type="button">${esc(x.title)}</button></span>` : x.house ? `<span class="gl-tick"><input type="checkbox" id="glh-${esc(x.house)}" data-act="house" data-name="${esc(x.house)}" ${x.done ? "checked" : ""}><label for="glh-${esc(x.house)}">${esc(x.title)}</label></span>` : esc(x.title)}${x.sub ? `<span class="n">${esc(x.sub)}</span>` : ""}</span><span class="h">${fmtMins((x.e - x.s) / MIN)}</span></div>`;
   }).join("");
-  const clients = [...new Set(planTasks.map(t => clientName(t.client)))];
-  const key = clients.map(n => `<span><i style="background:${dayCol[n]}"></i>${esc(n)}</span>`).join("") + (meets.some(m => !m.personal) ? `<span><i style="background:var(--ink)"></i>Calls and visits</span>` : "") + (items.some(x => x.kind === "pers") ? `<span><i style="background:var(--c0)"></i>Personal and training</span>` : "") + (items.some(x => x.kind === "house") ? `<span><i style="background:var(--house)"></i>House basics</span>` : "");
+  const clients = [...new Set(workTasks.map(t => clientName(t.client)))];
+  const key = clients.map(n => `<span><i style="background:${dayCol[n]}"></i>${esc(n)}</span>`).join("") + (meets.some(m => !m.personal) ? `<span><i style="background:var(--ink)"></i>Calls and visits</span>` : "") + (items.some(x => x.kind === "pers" || x.col === "var(--c0)") ? `<span><i style="background:var(--c0)"></i>Personal and training</span>` : "") + (items.some(x => x.kind === "house") ? `<span><i style="background:var(--house)"></i>House basics</span>` : "");
   return `<div class="gl-h"><h2>Your day</h2><span>${fmtMins(taskMins)} of tasks${meetMins ? ` · ${fmtMins(meetMins)} of calls` : ""} · work block ${hmm(ws)}–${hmm(we)}${late.length ? ` · runs to ${hmm(Math.max(...late.map(x => x.e)))}` : ""}</span></div>
     <div><div class="gl-strip">${segs}<span class="gl-end" style="left:${pct(we)}%" title="End of your work block"></span>${now >= a && now <= z ? `<span class="gl-now" style="left:${pct(now)}%"></span>` : ""}</div><div class="gl-ticks">${tickHTML}</div></div>
     <div class="gl-key">${key}</div>
