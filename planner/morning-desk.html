@@ -634,15 +634,19 @@ function updateTask(id, patch) {
   if (canSave()) return db.doc(`${P.tasks()}/${id}`).update(patch).catch(fail("update the task"));
   return Promise.resolve();
 }
+// Finished on an earlier day: never part of today's list, even if its id is still in the plan.
+const doneBefore = (t) => t.status === "done" && !!t.doneDate && t.doneDate < todayKey;
 function setDone(id, done) {
   return updateTask(id, done ? { status: "done", doneAt: new Date().toISOString(), doneDate: todayKey, inProgress: false } : { status: "open", doneAt: null, doneDate: null });
 }
 let planQueue = Promise.resolve(), planPending = 0;
 function savePlan() {
   if (!canSave()) return;
-  const data = { date: todayKey, ids: S.plan.ids.slice(), mins: Object.assign({}, S.plan.mins || {}), carried: !!S.plan.carried, lifeDone: (S.plan.lifeDone || []).slice(), house: (S.plan.house || []).slice(), updatedAt: new Date().toISOString() };
+  // The day is fixed when the save is asked for, so a save still queued at midnight can't land on the new day.
+  const key = todayKey;
+  const data = { date: key, ids: S.plan.ids.slice(), mins: Object.assign({}, S.plan.mins || {}), carried: !!S.plan.carried, lifeDone: (S.plan.lifeDone || []).slice(), house: (S.plan.house || []).slice(), updatedAt: new Date().toISOString() };
   planPending++;
-  planQueue = planQueue.then(() => db.doc(P.plan(todayKey)).set(data)).catch(fail("save today's list")).finally(() => { planPending--; });
+  planQueue = planQueue.then(() => { if (key !== todayKey) return; return db.doc(P.plan(key)).set(data); }).catch(fail("save today's list")).finally(() => { planPending--; });
 }
 let setQueue = Promise.resolve();
 function saveSettings(patch) {
@@ -1184,7 +1188,7 @@ function dareHTML() {
 const hmm = (ms) => { const d = new Date(ms); return pad(d.getHours()) + ":" + pad(d.getMinutes()); };
 function glanceHTML() {
   // Personal tasks (lunch, errands) sit in the day too, in grey, so ticking them reshuffles the rest; they don't count as work.
-  const planTasks = S.plan.ids.map(getTask).filter(Boolean);
+  const planTasks = S.plan.ids.map(getTask).filter(t => t && !doneBefore(t));
   const isPers = (t) => clientName(t.client) === "Personal", workTasks = planTasks.filter(t => !isPers(t));
   const d = S.day && S.day.date === todayKey ? S.day : null;
   const meets = d ? d.meetings : [];
@@ -1287,7 +1291,7 @@ function monthTableHTML() {
 }
 function renderToday() {
   const host = $("today"); const c = cfg();
-  const planTasks = S.plan.ids.map(id => getTask(id)).filter(Boolean);
+  const planTasks = S.plan.ids.map(id => getTask(id)).filter(t => t && !doneBefore(t));
   const isLife = (t) => clientName(t.client) === "Personal";
   const tasks = planTasks.filter(t => !isLife(t));
   S.lifeToday = planTasks.filter(isLife);
