@@ -1048,6 +1048,8 @@ function unbudgetedLeft() {
   S.sets.open.forEach(t => {
     const n = clientName(t.client);
     if (t.delegatedTo || names.has(n) || UNPAID.includes(n) || pkey(t.project) === "bizdev") return;
+    // A task due in a later month (e.g. a January kick-off) isn't this month's work.
+    if (t.due && String(t.due).slice(0, 7) > thisMonth) return;
     const m = Math.max(0, (Number(t.estMins) || 0) - (Number(t.minsLogged) || 0));
     if (m) by[n] = (by[n] || 0) + m;
   });
