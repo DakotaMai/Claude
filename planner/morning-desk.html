@@ -1139,7 +1139,7 @@ function renderHours() {
       ${r.extras ? `<div><b>Unbudgeted tasks ${fmtHours(r.extras)}</b>: ${exList}</div>` : ""}
       <div>Ember and biz dev on top${r.ex.ember ? `: about ${fmtHours(r.ex.ember)} a working day ${esc(r.ex.basis)}` : ""}</div>
       <div>Whole of ${esc(monthName)}: ${fmtHours(r.cm.total * 60)} committed of ${fmtHours(r.cm.cap * 60)}</div>
-    </div></details></div>` + monthTableHTML() + pipelineHTML() + html;
+    </div></details></div>` + monthTableHTML() + rateHTML() + pipelineHTML() + html;
   $("hours").innerHTML = html;
   // Privacy mode (settings.hideHours): keep client names, bars and an over/on-track word, but no hour figures,
   // for days on a client's site where the screen might be seen.
@@ -1224,6 +1224,75 @@ function pipelineHTML() {
     ${body ? `<div class="scroll"><table><thead><tr><th>Opportunity</th><th>Value</th><th>Stage</th></tr></thead><tbody>${body}</tbody></table></div>` : `<div class="sub">Nothing in the pipeline yet.</div>`}
     <form class="quick" id="pipeForm" style="margin-top:8px"><input id="pipeName" placeholder="New opportunity" aria-label="New opportunity" autocomplete="off" maxlength="120"><input id="pipeVal" placeholder="£" aria-label="One-off value in pounds" inputmode="numeric" style="max-width:80px"><button class="btn btn-sm" type="submit">Add</button></form>
     ${lost ? `<div class="sub">${lost} lost, hidden.</div>` : ""}</div>`;
+}
+
+/* ---------- what each client really pays per hour (Viki, 20 Dec 2026; review early January) ----------
+   Fixed-price work only: a retainer's monthly fee (settings group.fee, else its usual monthly hours x the standard
+   rate) over the hours logged that month; a project's budget (budget.fee, else its hours x the rate) over every hour
+   logged to it. Hourly clients always earn the rate, so they're left out. Unlogged calls aren't counted. */
+const stdRate = () => Number(cfg().rate) || 100;
+function rateRows(ym, entries) {
+  const c = cfg(), r = stdRate(), out = [], t = tally(entries.filter(e => billMonth(e.date) === ym));
+  (c.groups || []).forEach(g => {
+    if (g.billing === "hourly" || UNPAID.includes(g.name)) return;
+    if ((g.kind || "retainer") === "retainer") {
+      const on = g.hoursByMonth && g.hoursByMonth[ym] != null ? Number(g.hoursByMonth[ym]) : Number(g.hours);
+      if (!on) return;
+      const fee = Number(g.fee) || (Number(g.hours) || on) * r, mins = (t[g.name] && t[g.name].total) || 0;
+      out.push({ name: g.name, what: "a month", fee, mins });
+    } else {
+      // A project split into monthly budgets counts as one: its whole fee over every hour logged to any part of it.
+      const seen = new Set();
+      budgetsFor(g.name).filter(b => (!b.from || b.from <= ym) && (!b.to || b.to >= ym) && Number(b.hours) > 0).forEach(b => {
+        const k = pkey(b.project); if (seen.has(k)) return; seen.add(k);
+        const fam = budgetsFor(g.name).filter(x => pkey(x.project) === k), names = new Set(fam.flatMap(budgetNames));
+        const paidH = Math.max(0, ...fam.map(x => Number(x.projectPaid) || 0));
+        const fee = fam.reduce((n, x) => n + (Number(x.fee) || 0), 0) || (paidH || fam.reduce((n, x) => n + Number(x.hours), 0)) * r;
+        const mins = entries.filter(e => clientName(e.client) === g.name && names.has(pkey(e.project)) && billMonth(e.date) <= ym).reduce((n, e) => n + (Number(e.mins) || 0), 0);
+        out.push({ name: g.name, what: b.project, fee, mins });
+      });
+    }
+  });
+  return out.map(x => Object.assign(x, { ph: x.mins ? x.fee / (x.mins / 60) : null })).sort((a, b) => (a.ph ?? 1e9) - (b.ph ?? 1e9));
+}
+function rateHTML() {
+  if (!S.settings) return "";
+  const all = knownEntries(), r = stdRate(), last = (() => { const d = new Date(thisMonth + "-15T12:00:00"); d.setMonth(d.getMonth() - 1); return ymd(d).slice(0, 7); })();
+  const now = rateRows(thisMonth, all), prev = S.pastEntries ? rateRows(last, all) : [];
+  if (!now.length) return "";
+  const cell = (ph) => ph == null ? '<span class="mute">–</span>' : `<span style="color:${ph < r * 0.8 ? "var(--crit)" : ph < r ? "var(--warn)" : "var(--ok)"}">${gbp(ph)}</span>`;
+  const rows = now.map(x => { const p = prev.find(y => y.name === x.name && y.what === x.what);
+    return `<tr><td><i style="background:${colorFor(x.name)}"></i>${esc(x.name)}<div class="sub" style="margin:0">${esc(x.what === "a month" ? gbp(x.fee) + " a month" : x.what + " · " + gbp(x.fee))}</div></td><td>${fmtHours(x.mins)}</td><td>${cell(x.ph)}</td><td class="hide-s">${p ? cell(p.ph) : '<span class="mute">–</span>'}</td></tr>`; }).join("");
+  return `<div class="meter mtable" style="grid-column:1/-1"><h3>What each client pays you per hour</h3><div class="scroll"><table>
+    <thead><tr><th>Client</th><th>Hours</th><th>${esc(monthName)}</th><th class="hide-s">${esc(longMonth(last))}</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="sub">Against your ${gbp(r)}/h standard rate: green at or above it, amber under, red under ${gbp(r * 0.8)}. Projects count every hour logged to them so far. Unlogged calls aren't in here, so the real rate is a little lower. Hourly clients always earn ${gbp(r)}/h and aren't listed.</div></div>`;
+}
+
+/* ---------- Friday review (Viki, 20 Dec 2026; review early January) ----------
+   Shows on Fridays (or from the Week review button): the week's hours and finished tasks, how the retainers stand,
+   decisions made, and one change for next week, saved as next Monday's decision. */
+const mondayOf = (k) => { const d = new Date(k + "T12:00:00"); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return ymd(d); };
+function weekReviewHTML() {
+  const fri = new Date(todayKey + "T12:00:00").getDay() === 5;
+  if (!canSave() || !(fri || S.showReview)) return "";
+  const mon = mondayOf(todayKey), nd = new Date(mon + "T12:00:00"); nd.setDate(nd.getDate() + 7); const nextMon = ymd(nd);
+  const made = S.decisions.find(d => d.fromReview === mon);
+  if (made && !S.showReview) return `<div class="life" style="margin-bottom:10px;font-size:13px">Week reviewed. Next week's change: <b>${esc(made.text)}</b></div>`;
+  const wk = knownEntries().filter(e => e.date >= mon && e.date <= todayKey);
+  const paid = wk.filter(isPaid).reduce((n, e) => n + (Number(e.mins) || 0), 0), allM = wk.reduce((n, e) => n + (Number(e.mins) || 0), 0);
+  const t = tally(wk.filter(isPaid)), top = Object.entries(t).sort((a, b) => b[1].total - a[1].total).map(([n, o]) => `${esc(n)} ${fmtHours(o.total)}`).join(" · ");
+  const done = S.sets.done.filter(x => (x.doneDate || "") >= mon && (x.doneDate || "") <= todayKey).length;
+  const mt = tally(S.entries), rets = (cfg().groups || []).filter(g => (g.kind || "retainer") === "retainer" && g.billing !== "hourly" && capHours(g, thisMonth));
+  const retLine = rets.map(g => { const m = (mt[g.name] && mt[g.name].total) || 0, cap = capHours(g, thisMonth) * 60; return `<span${m > cap ? ' style="color:var(--crit)"' : ""}>${esc(g.name)} ${fmtHours(m)}/${fmtHours(cap)}</span>`; }).join(" · ");
+  const dec = S.decisions.filter(d => d.status === "done" && (d.doneAt || "").slice(0, 10) >= mon);
+  return `<div class="decide" style="border-left-color:var(--ink)" aria-label="Friday review"><div style="font-size:11px;letter-spacing:.06em;text-transform:uppercase">Friday review · week of ${esc(new Date(mon + "T12:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short" }))}${S.showReview ? ` <button class="tlink" data-act="reviewclose" type="button" style="float:right">Close</button>` : ""}</div>
+    <div style="font-size:13px;display:grid;gap:3px">
+      <div><b>${fmtHours(paid)}</b> client work${allM - paid ? ` + ${fmtHours(allM - paid)} Ember, biz dev &amp; admin` : ""} · <b>${done}</b> task${done === 1 ? "" : "s"} finished</div>
+      ${top ? `<div class="why">${top}</div>` : ""}
+      ${retLine ? `<div class="why">${esc(monthName)} so far: ${retLine}</div>` : ""}
+      ${dec.length ? `<div class="why">Decided this week: ${dec.map(d => esc(d.text) + (d.note ? ` (${esc(d.note)})` : "")).join(" · ")}</div>` : ""}
+    </div>
+    ${made ? `<div style="font-size:13px">Next week's change: <b>${esc(made.text)}</b></div>` : `<form class="quick" id="reviewForm" data-mon="${mon}" data-next="${nextMon}"><input id="reviewText" placeholder="One change for next week" aria-label="One change for next week" autocomplete="off" maxlength="200"><button class="btn btn-sm" type="submit">Save</button></form><div class="why">It becomes Monday's decision.</div>`}</div>`;
 }
 
 function saveAsks() { if (canSave()) db.doc(P.asks()).set({ items: S.asks }).catch(fail("save your ask")); }
@@ -1397,7 +1466,7 @@ function renderToday() {
       ${over ? `<div class="ctx" style="color:var(--crit)">${fmtMins(total - avail)} over. Items after the yellow line won't fit.</div>` : ""}
     </div>`;
   host.innerHTML = `
-    ${restDay() ? "" : decisionHTML()}${dareHTML()}${carry}
+    ${weekReviewHTML()}${restDay() ? "" : decisionHTML()}${dareHTML()}${carry}
     ${rows ? `<ol class="plan">${rows}</ol>` : restDay() ? `<div class="empty-today">It's your day off, so there's no list to build. Enjoy it. Your next working day is planned below.</div>` : `<div class="empty-today">Pick tasks from your lanes with <b>+ Today</b>, tick several and add them together, or drag them here.<br>Aim for about ${fmtMins(avail)} of work.</div>`}
     <form class="quick" id="quickForm"><input id="quickInput" placeholder="Add a new task to today" aria-label="New task for today" autocomplete="off"><select id="quickClient" aria-label="Client">${clientOptions("Unsorted")}</select><button class="btn" type="submit">Add</button></form>
     ${aheadHTML()}`;
@@ -1405,6 +1474,7 @@ function renderToday() {
     <div class="today-foot">
       <button class="btn btn-sm${checkDue() ? " btn-sun" : ""}" data-act="check" type="button" ${chk.status === "busy" ? "disabled" : ""}>${chk.status === "busy" ? esc(chk.msg || "Checking…") : checkDue() ? "Time to check your day" : "Check my day with Littlebird"}</button>
       <label class="ctx row" style="gap:4px">for <input type="date" id="checkDate" value="${esc(S.checkDate && S.checkDate <= todayKey ? S.checkDate : todayKey)}" max="${todayKey}" aria-label="Day to check" style="border:1px solid var(--line);border-radius:6px;padding:2px 4px;background:var(--surface);font-size:12px"></label>
+      <button class="btn btn-sm btn-ghost" data-act="review" type="button">Week review</button>
       <button class="btn btn-sm btn-ghost" data-act="completed" type="button">Completed${S.sets.done.length ? ` (${S.sets.done.filter(t => (t.doneDate || "") >= ymd(new Date(Date.now() - 6 * DAY))).length} this week)` : ""}</button>
       ${tasks.some(t => t.status === "done") ? `<button class="btn btn-sm btn-ghost" data-act="cleardone" type="button">Clear finished</button>` : ""}
       ${chk.status === "err" ? `<div class="ctx" style="color:var(--crit);flex-basis:100%">${esc(chk.msg)}</div>` : ""}
@@ -2597,6 +2667,8 @@ document.addEventListener("click", async (ev) => {
   if (act.startsWith("skin") && skinAct(act, el)) return;
   switch (act) {
     case "add": addMany([id]); break;
+    case "review": S.showReview = true; renderToday(); { const h = $("today"); if (h) h.scrollIntoView({ behavior: "smooth", block: "start" }); } break;
+    case "reviewclose": S.showReview = false; renderToday(); break;
     case "decided": { const d = S.decisions.find(x => x.id === id); if (!d) break; const note = (($("decideNote") || {}).value || "").trim(); if (canSave()) db.doc(`${P.decisions()}/${id}`).update({ status: "done", doneAt: new Date().toISOString(), note: note.slice(0, 300) }).catch(fail("save the decision")); toast("Decided. One less thing to carry."); break; }
     case "decidelater": { const d = S.decisions.find(x => x.id === id); if (!d) break; const t = new Date(todayKey + "T12:00:00"); t.setDate(t.getDate() + 1); if (canSave()) db.doc(`${P.decisions()}/${id}`).update({ date: ymd(t) }).catch(fail("move the decision")); toast("Moved to tomorrow."); break; }
     case "house": { const n = el.dataset.name, h = S.plan.house || (S.plan.house = []); const k = h.indexOf(n); if (k >= 0) h.splice(k, 1); else h.push(n); savePlan(); renderGlance(); break; }
@@ -2727,6 +2799,14 @@ document.addEventListener("submit", async (ev) => {
     const v = ($("decideText").value || "").trim(); if (!v) return;
     const nid = "d" + Date.now().toString(36);
     saveDecision(nid, { text: v.slice(0, 200), context: "", date: todayKey, status: "open", createdAt: new Date().toISOString(), doneAt: null, note: "" });
+    return;
+  }
+  if (f.id === "reviewForm") {
+    ev.preventDefault();
+    const v = ($("reviewText").value || "").trim(); if (!v) return;
+    S.showReview = false;
+    saveDecision("r" + f.dataset.mon, { text: v.slice(0, 200), context: `From your Friday review, week of ${new Date(f.dataset.mon + "T12:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short" })}.`, date: f.dataset.next, status: "open", fromReview: f.dataset.mon, createdAt: new Date().toISOString(), doneAt: null, note: "" });
+    toast("Saved for Monday.");
     return;
   }
   if (f.id === "pipeForm") {
@@ -2984,7 +3064,7 @@ renderAll();
     // Declutter card removed (Viki, 12 Dec 2026). Its jobs stay saved in data/users/<id>/declutter for the Saturday reset.
     db.doc(P.habits()).onSnapshot(snap => { const d = snap.exists ? snap.data() : null; S.habitLog = (d && d.log) || {}; renderToday(); }, () => {});
     db.doc(P.asks()).onSnapshot(snap => { const d = snap.exists ? snap.data() : null; S.asks = (d && Array.isArray(d.items)) ? d.items : []; if (!(document.activeElement && document.activeElement.id === "askText")) renderToday(); }, () => {});
-    db.collection(P.decisions()).onSnapshot(snap => { S.decisions = snap.docs.map(x => Object.assign({}, x.data(), { id: x.id })); const a = document.activeElement; if (!(a && (a.id === "decideText" || a.id === "decideNote"))) renderToday(); }, () => {});
+    db.collection(P.decisions()).onSnapshot(snap => { S.decisions = snap.docs.map(x => Object.assign({}, x.data(), { id: x.id })); const a = document.activeElement; if (!(a && (a.id === "decideText" || a.id === "decideNote" || a.id === "reviewText"))) renderToday(); }, () => {});
     db.collection(P.pipeline()).onSnapshot(snap => { S.pipeline = snap.docs.map(x => Object.assign({}, x.data(), { id: x.id })); S.pipeLoaded = true; const a = document.activeElement; if (!(a && (a.id === "pipeName" || a.id === "pipeVal"))) renderHours(); }, () => {});
     subscribeMonth();
     subscribeDay();
