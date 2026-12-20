@@ -353,6 +353,12 @@ h1{font-family:var(--f-display);font-weight:700;font-size:clamp(26px,3.4vw,38px)
 .quick{display:flex;gap:6px;flex-wrap:wrap}
 .quick input{flex:1 1 160px;min-width:0;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 10px}
 .quick select{flex:0 1 140px;min-width:0;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px}
+.decide{border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:10px;padding:10px 12px;margin-bottom:10px;background:color-mix(in srgb,var(--warn-bg) 55%,var(--surface));display:flex;flex-direction:column;gap:6px}
+.decide .q{font-size:14.5px;font-weight:600;line-height:1.35}
+.decide .why{font-size:12.5px;color:var(--muted)}
+.decide .row{gap:6px;flex-wrap:wrap}
+.pipe table td select{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:6px;padding:1px 3px;background:var(--surface);color:var(--ink);max-width:100%}
+.pipe .nx{font-size:12px;color:var(--muted)}
 .life{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:color-mix(in srgb,var(--ok-bg) 55%,var(--surface));display:flex;flex-direction:column;gap:6px}
 .life-h{display:flex;align-items:baseline;gap:8px}
 .life-h h3{font-family:var(--f-display);font-size:16px;margin:0}
@@ -524,7 +530,8 @@ const S = {
   filter: "all", q: "", expanded: {}, sel: new Set(),
   sweep: { gmail: { status: "idle" }, slack: { status: "idle" }, whatsapp: { status: "idle" }, littlebird: { status: "idle" }, ai: { status: "idle" } },
   check: { status: "idle" }, imp: { status: "idle" }, review: null, cal: null,
-  caps: { mcp: undefined, db: undefined }
+  caps: { mcp: undefined, db: undefined },
+  decisions: [], pipeline: [], pipeLoaded: false
 };
 let mcp = null, db = null, sample = null, userApi = null, downloads = null;
 
@@ -607,7 +614,9 @@ const P = {
   entries: () => `data/users/${S.uid}/time/entries`,
   inbox: () => `data/users/${S.uid}/inbox/items`,
   plans: () => `data/users/${S.uid}/days/plans`,
-  plan: (d) => `data/users/${S.uid}/days/plans/${d}`
+  plan: (d) => `data/users/${S.uid}/days/plans/${d}`,
+  decisions: () => `data/users/${S.uid}/decisions/items`,
+  pipeline: () => `data/users/${S.uid}/pipeline/items`
 };
 const canSave = () => !!(db && S.uid);
 const fail = (what) => (e) => toast(`Couldn't ${what}: ${(e && (e.message || e.code)) || "unknown error"}`);
@@ -1130,7 +1139,7 @@ function renderHours() {
       ${r.extras ? `<div><b>Unbudgeted tasks ${fmtHours(r.extras)}</b>: ${exList}</div>` : ""}
       <div>Ember and biz dev on top${r.ex.ember ? `: about ${fmtHours(r.ex.ember)} a working day ${esc(r.ex.basis)}` : ""}</div>
       <div>Whole of ${esc(monthName)}: ${fmtHours(r.cm.total * 60)} committed of ${fmtHours(r.cm.cap * 60)}</div>
-    </div></details></div>` + monthTableHTML() + html;
+    </div></details></div>` + monthTableHTML() + pipelineHTML() + html;
   $("hours").innerHTML = html;
   // Privacy mode (settings.hideHours): keep client names, bars and an over/on-track word, but no hour figures,
   // for days on a client's site where the screen might be seen.
@@ -1174,6 +1183,49 @@ function aheadHTML() {
 // Just the phrase (tick when said) and one line for the day's big ask. No ideas, no content prompts.
 // Asks are logged in data/users/<id>/asks as { items:[{ id, date, text, outcome }] }, so Claude can read them back.
 S.asks = [];
+/* ---------- today's one decision (Viki, 20 Dec 2026) ----------
+   One open decision at a time, oldest first, so it gets made instead of carried around. Claude adds them from chat;
+   "Not today" moves it to tomorrow. Stored one doc per decision in data/users/<id>/decisions/items. */
+function openDecisions() { return S.decisions.filter(d => d.status !== "done" && (d.date || "") <= todayKey).sort((a, b) => (a.date || "").localeCompare(b.date || "") || (a.createdAt || "").localeCompare(b.createdAt || "")); }
+function decisionHTML() {
+  if (!canSave()) return "";
+  const open = openDecisions(), d = open[0];
+  if (!d) return `<details class="decide" style="border-left-color:var(--line);background:var(--surface)"><summary style="font-size:13px;cursor:pointer">No decision waiting. Add one?</summary>${decideForm()}</details>`;
+  return `<div class="decide" aria-label="Today's one decision"><div style="font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--warn)">Today's one decision${open.length > 1 ? ` · ${open.length - 1} more waiting` : ""}</div>
+    <div class="q">${esc(d.text)}</div>${d.context ? `<div class="why">${esc(d.context)}</div>` : ""}
+    <div class="row"><input id="decideNote" placeholder="What did you decide? (optional)" aria-label="What you decided" autocomplete="off" maxlength="300" style="flex:1;min-width:160px;border:1px solid var(--line);border-radius:6px;padding:4px 6px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px">
+      <button class="btn btn-sm" data-act="decided" data-id="${esc(d.id)}" type="button">Decided</button><button class="btn btn-sm btn-ghost" data-act="decidelater" data-id="${esc(d.id)}" type="button">Not today</button></div>
+    <details><summary style="font-size:12px;cursor:pointer;color:var(--muted)">Add another</summary>${decideForm()}</details></div>`;
+}
+const decideForm = () => `<form class="quick" id="decideForm"><input id="decideText" placeholder="A decision to make" aria-label="New decision" autocomplete="off" maxlength="200"><button class="btn btn-sm" type="submit">Add</button></form>`;
+function saveDecision(id, data) { if (canSave()) return db.doc(`${P.decisions()}/${id}`).set(data).catch(fail("save the decision")); }
+
+/* ---------- pipeline (Viki, 20 Dec 2026) ----------
+   Work that could come in: one doc per opportunity in data/users/<id>/pipeline/items
+   {name, client, value (one-off £), monthly (£ a month), stage, next, nextDate, notes}. */
+const STAGES = [["idea", "Idea"], ["talking", "Talking"], ["proposal", "Proposal sent"], ["won", "Won"], ["lost", "Lost"]];
+const gbp = (n) => "£" + Math.round(Number(n) || 0).toLocaleString("en-GB");
+function pipelineHTML() {
+  if (!canSave() || !S.pipeLoaded) return "";
+  const rows = S.pipeline.slice(), live = rows.filter(r => r.stage !== "won" && r.stage !== "lost"), won = rows.filter(r => r.stage === "won");
+  const one = live.reduce((n, r) => n + (Number(r.value) || 0), 0), mo = live.reduce((n, r) => n + (Number(r.monthly) || 0), 0);
+  const wonMo = won.reduce((n, r) => n + (Number(r.monthly) || 0), 0);
+  const order = (r) => STAGES.findIndex(s => s[0] === (r.stage || "idea"));
+  rows.sort((a, b) => order(a) - order(b) || (a.nextDate || "9").localeCompare(b.nextDate || "9"));
+  const body = rows.filter(r => r.stage !== "lost").map(r => {
+    const due = r.nextDate && r.nextDate <= todayKey && r.stage !== "won";
+    return `<tr><td><b>${esc(r.name)}</b>${r.client ? `<div class="nx">${esc(r.client)}</div>` : ""}${r.next ? `<div class="nx"${due ? ' style="color:var(--crit)"' : ""}>Next: ${esc(r.next)}${r.nextDate ? " · " + esc(new Date(r.nextDate + "T12:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short" })) : ""}</div>` : ""}</td>
+      <td>${Number(r.value) ? gbp(r.value) : '<span class="mute">–</span>'}${Number(r.monthly) ? `<div class="nx">${gbp(r.monthly)}/mo</div>` : ""}</td>
+      <td><select data-act="pipestage" data-id="${esc(r.id)}" aria-label="Stage for ${esc(r.name)}">${STAGES.map(s => `<option value="${s[0]}"${(r.stage || "idea") === s[0] ? " selected" : ""}>${s[1]}</option>`).join("")}</select></td></tr>`;
+  }).join("");
+  const lost = rows.filter(r => r.stage === "lost").length;
+  return `<div class="meter mtable pipe" style="grid-column:1/-1"><h3>Pipeline</h3>
+    <div class="sub" style="margin-bottom:6px">Open: <b>${gbp(one)}</b> one-off${mo ? ` + <b>${gbp(mo)}/mo</b>` : ""} · Spark and monthly won: <b>${gbp(wonMo)}/mo</b></div>
+    ${body ? `<div class="scroll"><table><thead><tr><th>Opportunity</th><th>Value</th><th>Stage</th></tr></thead><tbody>${body}</tbody></table></div>` : `<div class="sub">Nothing in the pipeline yet.</div>`}
+    <form class="quick" id="pipeForm" style="margin-top:8px"><input id="pipeName" placeholder="New opportunity" aria-label="New opportunity" autocomplete="off" maxlength="120"><input id="pipeVal" placeholder="£" aria-label="One-off value in pounds" inputmode="numeric" style="max-width:80px"><button class="btn btn-sm" type="submit">Add</button></form>
+    ${lost ? `<div class="sub">${lost} lost, hidden.</div>` : ""}</div>`;
+}
+
 function saveAsks() { if (canSave()) db.doc(P.asks()).set({ items: S.asks }).catch(fail("save your ask")); }
 function dareHTML() {
   const said = habitDone("x-dare", todayKey), today = S.asks.filter(a => a.date === todayKey);
@@ -1345,7 +1397,7 @@ function renderToday() {
       ${over ? `<div class="ctx" style="color:var(--crit)">${fmtMins(total - avail)} over. Items after the yellow line won't fit.</div>` : ""}
     </div>`;
   host.innerHTML = `
-    ${dareHTML()}${carry}
+    ${restDay() ? "" : decisionHTML()}${dareHTML()}${carry}
     ${rows ? `<ol class="plan">${rows}</ol>` : restDay() ? `<div class="empty-today">It's your day off, so there's no list to build. Enjoy it. Your next working day is planned below.</div>` : `<div class="empty-today">Pick tasks from your lanes with <b>+ Today</b>, tick several and add them together, or drag them here.<br>Aim for about ${fmtMins(avail)} of work.</div>`}
     <form class="quick" id="quickForm"><input id="quickInput" placeholder="Add a new task to today" aria-label="New task for today" autocomplete="off"><select id="quickClient" aria-label="Client">${clientOptions("Unsorted")}</select><button class="btn" type="submit">Add</button></form>
     ${aheadHTML()}`;
@@ -2545,6 +2597,8 @@ document.addEventListener("click", async (ev) => {
   if (act.startsWith("skin") && skinAct(act, el)) return;
   switch (act) {
     case "add": addMany([id]); break;
+    case "decided": { const d = S.decisions.find(x => x.id === id); if (!d) break; const note = (($("decideNote") || {}).value || "").trim(); if (canSave()) db.doc(`${P.decisions()}/${id}`).update({ status: "done", doneAt: new Date().toISOString(), note: note.slice(0, 300) }).catch(fail("save the decision")); toast("Decided. One less thing to carry."); break; }
+    case "decidelater": { const d = S.decisions.find(x => x.id === id); if (!d) break; const t = new Date(todayKey + "T12:00:00"); t.setDate(t.getDate() + 1); if (canSave()) db.doc(`${P.decisions()}/${id}`).update({ date: ymd(t) }).catch(fail("move the decision")); toast("Moved to tomorrow."); break; }
     case "house": { const n = el.dataset.name, h = S.plan.house || (S.plan.house = []); const k = h.indexOf(n); if (k >= 0) h.splice(k, 1); else h.push(n); savePlan(); renderGlance(); break; }
     case "amove": moveTask(id, el.dataset.from, el.dataset.to); break;
     case "addahead": { const d0 = (S.ahead || [])[0]; if (!d0) break; const t = getTask(id); if (t && t.status === "suggested") updateTask(id, { status: "open" }); if (!d0.ids.includes(id)) d0.ids.push(id); saveAhead(d0); renderAll(); toast(`Added to ${dayLabel(d0.date)}.`); break; }
@@ -2653,6 +2707,7 @@ document.addEventListener("change", (ev) => {
     else if (from !== to) moveTask(id, from, to);
     toast(`Planned for ${to === "today" ? "today" : dayLabel(to)}.`);
   }
+  else if (el.dataset.act === "pipestage") { if (canSave()) db.doc(`${P.pipeline()}/${id}`).update({ stage: el.value, updatedAt: new Date().toISOString() }).catch(fail("update the pipeline")); }
   else if (el.dataset.act === "sugclient") { updateTask(id, { client: el.value }); }
   else if (el.dataset.act === "clientpick") { const dl = $("projList"); if (dl) dl.outerHTML = projectList(el.value); }
   else if (el.dataset.act === "meetdate") { S.cal = null; openMeeting(readMeetForm()); }
@@ -2665,6 +2720,20 @@ document.addEventListener("submit", async (ev) => {
     const v = ($("askText").value || "").trim(); if (!v) return;
     S.asks = S.asks.concat([{ id: "a" + Date.now().toString(36), date: todayKey, text: v.slice(0, 200), outcome: "waiting" }]).slice(-400);
     S.askDraft = ""; renderToday(); saveAsks(); toast("Saved. Go get it.");
+    return;
+  }
+  if (f.id === "decideForm") {
+    ev.preventDefault();
+    const v = ($("decideText").value || "").trim(); if (!v) return;
+    const nid = "d" + Date.now().toString(36);
+    saveDecision(nid, { text: v.slice(0, 200), context: "", date: todayKey, status: "open", createdAt: new Date().toISOString(), doneAt: null, note: "" });
+    return;
+  }
+  if (f.id === "pipeForm") {
+    ev.preventDefault();
+    const v = ($("pipeName").value || "").trim(); if (!v || !canSave()) return;
+    const val = Number(String($("pipeVal").value || "").replace(/[^0-9.]/g, "")) || 0;
+    db.doc(`${P.pipeline()}/p${Date.now().toString(36)}`).set({ name: v.slice(0, 120), client: "", value: val, monthly: 0, stage: "idea", next: "", nextDate: null, notes: "", createdAt: new Date().toISOString() }).catch(fail("add to the pipeline"));
     return;
   }
   if (f.id === "quickForm") {
@@ -2915,6 +2984,8 @@ renderAll();
     // Declutter card removed (Viki, 12 Dec 2026). Its jobs stay saved in data/users/<id>/declutter for the Saturday reset.
     db.doc(P.habits()).onSnapshot(snap => { const d = snap.exists ? snap.data() : null; S.habitLog = (d && d.log) || {}; renderToday(); }, () => {});
     db.doc(P.asks()).onSnapshot(snap => { const d = snap.exists ? snap.data() : null; S.asks = (d && Array.isArray(d.items)) ? d.items : []; if (!(document.activeElement && document.activeElement.id === "askText")) renderToday(); }, () => {});
+    db.collection(P.decisions()).onSnapshot(snap => { S.decisions = snap.docs.map(x => Object.assign({}, x.data(), { id: x.id })); const a = document.activeElement; if (!(a && (a.id === "decideText" || a.id === "decideNote"))) renderToday(); }, () => {});
+    db.collection(P.pipeline()).onSnapshot(snap => { S.pipeline = snap.docs.map(x => Object.assign({}, x.data(), { id: x.id })); S.pipeLoaded = true; const a = document.activeElement; if (!(a && (a.id === "pipeName" || a.id === "pipeVal"))) renderHours(); }, () => {});
     subscribeMonth();
     subscribeDay();
   }
