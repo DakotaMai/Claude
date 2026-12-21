@@ -99,6 +99,13 @@ h1{font-family:var(--f-display);font-weight:700;font-size:clamp(26px,3.4vw,38px)
 .tabs{display:none;gap:6px;margin-bottom:12px;position:sticky;top:env(safe-area-inset-top,0px);z-index:15;background:var(--bg);padding-block:8px}
 .tab{flex:1;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px;font-weight:600}
 .tab[aria-selected="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+/* Clients & pipeline view (Viki, 21 Dec 2026): the month-by-client table, per-hour rates and pipeline on their own tab. */
+.viewtabs{display:flex;gap:6px;margin-bottom:12px}
+.viewtabs .tab{flex:0 0 auto;padding:6px 14px;font-size:13.5px}
+.biz{display:none;grid-template-columns:minmax(0,1fr);gap:10px;margin-bottom:14px;max-width:900px}
+body[data-view="biz"] .biz{display:grid}
+body[data-view="biz"] #hours,body[data-view="biz"] #sources,body[data-view="biz"] #notices,body[data-view="biz"] .desk,body[data-view="biz"] .tabs{display:none}
+body[data-view="biz"] #tabAll,body[data-view="biz"] #tabToday{opacity:.75}
 .tab.pulse{animation:tabpulse .9s ease 2}
 @keyframes tabpulse{50%{background:var(--sun);color:var(--sun-ink);border-color:var(--sun)}}
 
@@ -451,6 +458,8 @@ table.log tr.total td{font-weight:600;border-top:2px solid var(--ink)}
 
 @media (max-width: 720px){
   .tabs{display:flex}
+  .viewtabs{display:none}
+  body[data-view="biz"] .tabs{display:flex}
   .desk{grid-template-columns:minmax(0,1fr)}
   .desk[data-tab="all"] .pane-today{display:none}
   .desk[data-tab="today"] .pane-all{display:none}
@@ -482,6 +491,10 @@ table.log tr.total td{font-weight:600;border-top:2px solid var(--ink)}
     </div>
   </header>
 
+  <div class="viewtabs" role="tablist" aria-label="View">
+    <button class="tab" id="viewDesk" role="tab" aria-selected="true" type="button">Desk</button>
+    <button class="tab" id="viewBiz" role="tab" aria-selected="false" type="button">Clients &amp; pipeline</button>
+  </div>
   <div class="hours" id="hours"></div>
   <div class="sources" id="sources"></div>
   <div id="notices"></div>
@@ -489,8 +502,10 @@ table.log tr.total td{font-weight:600;border-top:2px solid var(--ink)}
   <div class="tabs" role="tablist">
     <button class="tab" id="tabAll" role="tab" aria-selected="true" type="button">Everything</button>
     <button class="tab" id="tabToday" role="tab" aria-selected="false" type="button">Today</button>
+    <button class="tab" id="tabBiz" role="tab" aria-selected="false" type="button">Clients</button>
   </div>
 
+  <div class="biz" id="biz" aria-label="Clients and pipeline"></div>
   <main class="desk" id="desk" data-tab="all">
     <section class="pane pane-today" aria-label="Today">
       <div class="todayhead" id="todayhead"></div>
@@ -1139,8 +1154,9 @@ function renderHours() {
       ${r.extras ? `<div><b>Unbudgeted tasks ${fmtHours(r.extras)}</b>: ${exList}</div>` : ""}
       <div>Ember and biz dev on top${r.ex.ember ? `: about ${fmtHours(r.ex.ember)} a working day ${esc(r.ex.basis)}` : ""}</div>
       <div>Whole of ${esc(monthName)}: ${fmtHours(r.cm.total * 60)} committed of ${fmtHours(r.cm.cap * 60)}</div>
-    </div></details></div>` + monthTableHTML() + rateHTML() + pipelineHTML() + html;
+    </div></details></div>` + html;
   $("hours").innerHTML = html;
+  $("biz").innerHTML = c.hideHours ? `<div class="meter"><div class="sub">Hours are hidden. <button class="btn btn-sm btn-ghost" data-act="showhours" type="button">Show hours</button></div></div>` : (monthTableHTML() + rateHTML() + pipelineHTML()) || `<div class="meter"><div class="sub">Nothing logged yet this month.</div></div>`;
   // Privacy mode (settings.hideHours): keep client names, bars and an over/on-track word, but no hour figures,
   // for days on a client's site where the screen might be seen.
   if (c.hideHours) {
@@ -2658,7 +2674,13 @@ function collectSettings() {
 }
 
 /* ---------- events ---------- */
-const setTab = (t) => { $("desk").dataset.tab = t; $("tabAll").setAttribute("aria-selected", String(t === "all")); $("tabToday").setAttribute("aria-selected", String(t === "today")); };
+const setView = (v) => {
+  document.body.dataset.view = v;
+  $("viewDesk").setAttribute("aria-selected", String(v !== "biz")); $("viewBiz").setAttribute("aria-selected", String(v === "biz"));
+  $("tabBiz").setAttribute("aria-selected", String(v === "biz"));
+  if (v === "biz") { $("tabAll").setAttribute("aria-selected", "false"); $("tabToday").setAttribute("aria-selected", "false"); }
+};
+const setTab = (t) => { setView("desk"); $("desk").dataset.tab = t; $("tabAll").setAttribute("aria-selected", String(t === "all")); $("tabToday").setAttribute("aria-selected", String(t === "today")); };
 document.addEventListener("click", async (ev) => {
   const el = ev.target.closest("[data-act]"); if (!el) return;
   const act = el.dataset.act, id = el.dataset.id, i = Number(el.dataset.i);
@@ -2860,6 +2882,9 @@ $("meetBtn").addEventListener("click", () => openMeeting());
 $("settingsBtn").addEventListener("click", () => openSettings());
 $("tabAll").addEventListener("click", () => setTab("all"));
 $("tabToday").addEventListener("click", () => setTab("today"));
+$("tabBiz").addEventListener("click", () => { setView("biz"); window.scrollTo({ top: 0 }); });
+$("viewDesk").addEventListener("click", () => setView("desk"));
+$("viewBiz").addEventListener("click", () => setView("biz"));
 
 let drag = null;
 document.addEventListener("dragstart", (e) => {
