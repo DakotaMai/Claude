@@ -679,8 +679,10 @@ function savePlan() {
   planQueue = planQueue.then(async () => {
     if (key !== todayKey) return;
     try { const cur = await within(db.doc(P.plan(key)).get(), 8000, "reading"); const sm = cur.exists && cur.data() && cur.data().mins; if (sm) { const own = {}; Object.keys(dirty).forEach(k => { if (data.mins[k] != null) own[k] = data.mins[k]; }); data.mins = Object.assign({}, sm, own); } } catch (_) {}
-    return within(db.doc(P.plan(key)).set(data), 15000, "saving today's list");
-  }).catch(fail("save today's list")).finally(() => { planPending--; });
+    await within(db.doc(P.plan(key)).set(data), 15000, "saving today's list");
+    return true;
+  }).catch(e => { fail("save today's list")(e); return false; }).finally(() => { planPending--; });
+  return planQueue;
 }
 let setQueue = Promise.resolve();
 function saveSettings(patch) {
@@ -2805,7 +2807,7 @@ document.addEventListener("change", (ev) => {
   if (el.dataset.act === "pick") { el.checked ? S.sel.add(id) : S.sel.delete(id); const card = el.closest(".card"); if (card) card.classList.toggle("is-picked", el.checked); renderSelBar(); }
   else if (el.dataset.act === "toggle") { if (el.checked && S.timer && S.timer.taskId === id) stopTimer(true); setDone(id, el.checked); renderAll(); }
   else if (el.dataset.act === "habittoggle") { toggleHabit(id, el.checked); }
-  else if (el.dataset.act === "est") { S.plan.mins = S.plan.mins || {}; S.plan.mins[id] = Number(el.value); (S.minsDirty = S.minsDirty || {})[id] = true; savePlan(); renderToday(); }
+  else if (el.dataset.act === "est") { S.plan.mins = S.plan.mins || {}; S.plan.mins[id] = Number(el.value); (S.minsDirty = S.minsDirty || {})[id] = true; const t = getTask(id), v = Number(el.value); renderToday(); const p = savePlan(); if (p) p.then(ok => { if (ok) toast(`Saved: ${t ? t.title.slice(0, 40) : "task"} at ${fmtMins(v)}.`); }); }
   else if (el.dataset.act === "aest") { const d = (S.ahead || []).find(x => x.date === el.dataset.date); if (d) { d.mins = d.mins || {}; d.mins[id] = Number(el.value); S.aheadDirty = S.aheadDirty || {}; (S.aheadDirty[d.date] = S.aheadDirty[d.date] || {})[id] = true; saveAhead(d); renderToday(); } }
   else if (el.dataset.act === "planday") {
     const to = el.value; if (!to) return;
