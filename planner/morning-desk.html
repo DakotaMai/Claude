@@ -1791,6 +1791,9 @@ function lateDay() {
 }
 function workHours() {
   const c = cfg();
+  // A one-off start for a single day (settings.dayStart {"YYYY-MM-DD": "HH:MM"}), e.g. after a morning appointment.
+  const one = c.dayStart && c.dayStart[todayKey];
+  if (one) { const [, e] = lateDay() ? [0, c.lateEnd || "14:30"] : [0, c.workEnd || "17:30"]; return [one, e]; }
   return lateDay() ? [c.lateStart || "09:00", c.lateEnd || "14:30"] : [c.workStart || "12:00", c.workEnd || "17:30"];
 }
 function workWindow() {
