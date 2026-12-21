@@ -2902,6 +2902,12 @@ $("tabBiz").addEventListener("click", () => { setView("biz"); window.scrollTo({ 
 $("viewDesk").addEventListener("click", () => setView("desk"));
 $("viewBiz").addEventListener("click", () => setView("biz"));
 
+// Safari (and the Claude app on Apple devices) won't let a dropdown inside a draggable row take a new value: the row
+// grabs the click for dragging, so the time estimate snapped back (Viki, 21 Dec). Switch dragging off on the row
+// while one of its controls is in use, and back on when it's left.
+const ctlIn = (e) => e.target && e.target.closest && e.target.closest("[draggable] select, [draggable] input, [draggable] button");
+["pointerdown", "mousedown", "touchstart", "focusin"].forEach(ev => document.addEventListener(ev, (e) => { const c = ctlIn(e); if (c) { const row = c.closest("[draggable]"); if (row) row.draggable = false; } }, true));
+document.addEventListener("focusout", (e) => { const c = ctlIn(e); if (c) { const row = c.closest("[draggable]"); if (row) setTimeout(() => { row.draggable = true; }, 0); } }, true);
 let drag = null;
 document.addEventListener("dragstart", (e) => {
   const card = e.target.closest && e.target.closest(".card[data-id]");
