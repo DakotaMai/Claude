@@ -664,13 +664,23 @@ function setDone(id, done) {
   return updateTask(id, done ? { status: "done", doneAt: new Date().toISOString(), doneDate: todayKey, inProgress: false } : { status: "open", doneAt: null, doneDate: null });
 }
 let planQueue = Promise.resolve(), planPending = 0;
+// A save that never answers (a sleeping laptop, a dropped connection) mustn't jam the queue behind it: every save
+// after it would wait forever and the list would quietly stop saving.
+const within = (p, ms, what) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(`${what} timed out, try again`)), ms))]);
 function savePlan() {
   if (!canSave()) return;
   // The day is fixed when the save is asked for, so a save still queued at midnight can't land on the new day.
   const key = todayKey;
   const data = { date: key, ids: S.plan.ids.slice(), mins: Object.assign({}, S.plan.mins || {}), carried: !!S.plan.carried, lifeDone: (S.plan.lifeDone || []).slice(), house: (S.plan.house || []).slice(), updatedAt: new Date().toISOString() };
   planPending++;
-  planQueue = planQueue.then(() => { if (key !== todayKey) return; return db.doc(P.plan(key)).set(data); }).catch(fail("save today's list")).finally(() => { planPending--; });
+  // Time estimates: another open copy of the page (a phone, an old tab) can save its older list over this one, so read
+  // what's saved first and keep its estimates, changing only the ones edited here (Viki, 21 Dec: invoicing kept going back to 90m).
+  const dirty = Object.assign({}, S.minsDirty || {});
+  planQueue = planQueue.then(async () => {
+    if (key !== todayKey) return;
+    try { const cur = await within(db.doc(P.plan(key)).get(), 8000, "reading"); const sm = cur.exists && cur.data() && cur.data().mins; if (sm) { const own = {}; Object.keys(dirty).forEach(k => { if (data.mins[k] != null) own[k] = data.mins[k]; }); data.mins = Object.assign({}, sm, own); } } catch (_) {}
+    return within(db.doc(P.plan(key)).set(data), 15000, "saving today's list");
+  }).catch(fail("save today's list")).finally(() => { planPending--; });
 }
 let setQueue = Promise.resolve();
 function saveSettings(patch) {
@@ -836,7 +846,11 @@ function saveAhead(day) {
   if (!canSave()) return;
   const k = day.date, data = { date: k, ids: day.ids.slice(), mins: Object.assign({}, day.mins || {}), lifeDone: (day.lifeDone || []).slice(), updatedAt: new Date().toISOString() };
   aheadPending[k] = (aheadPending[k] || 0) + 1;
-  aheadQueue[k] = (aheadQueue[k] || Promise.resolve()).then(() => db.doc(P.plan(k)).set(data)).catch(fail(`save ${dayLabel(k)}'s list`)).finally(() => { aheadPending[k]--; });
+  const dirty = Object.assign({}, (S.aheadDirty || {})[k] || {});
+  aheadQueue[k] = (aheadQueue[k] || Promise.resolve()).then(async () => {
+    try { const cur = await within(db.doc(P.plan(k)).get(), 8000, "reading"); const sm = cur.exists && cur.data() && cur.data().mins; if (sm) { const own = {}; Object.keys(dirty).forEach(x => { if (data.mins[x] != null) own[x] = data.mins[x]; }); data.mins = Object.assign({}, sm, own); } } catch (_) {}
+    return within(db.doc(P.plan(k)).set(data), 15000, "saving the list");
+  }).catch(fail(`save ${dayLabel(k)}'s list`)).finally(() => { aheadPending[k]--; });
 }
 function moveTask(id, from, to) {
   // from/to: "today" or a date key from S.ahead
@@ -2791,8 +2805,8 @@ document.addEventListener("change", (ev) => {
   if (el.dataset.act === "pick") { el.checked ? S.sel.add(id) : S.sel.delete(id); const card = el.closest(".card"); if (card) card.classList.toggle("is-picked", el.checked); renderSelBar(); }
   else if (el.dataset.act === "toggle") { if (el.checked && S.timer && S.timer.taskId === id) stopTimer(true); setDone(id, el.checked); renderAll(); }
   else if (el.dataset.act === "habittoggle") { toggleHabit(id, el.checked); }
-  else if (el.dataset.act === "est") { S.plan.mins = S.plan.mins || {}; S.plan.mins[id] = Number(el.value); savePlan(); renderToday(); }
-  else if (el.dataset.act === "aest") { const d = (S.ahead || []).find(x => x.date === el.dataset.date); if (d) { d.mins = d.mins || {}; d.mins[id] = Number(el.value); saveAhead(d); renderToday(); } }
+  else if (el.dataset.act === "est") { S.plan.mins = S.plan.mins || {}; S.plan.mins[id] = Number(el.value); (S.minsDirty = S.minsDirty || {})[id] = true; savePlan(); renderToday(); }
+  else if (el.dataset.act === "aest") { const d = (S.ahead || []).find(x => x.date === el.dataset.date); if (d) { d.mins = d.mins || {}; d.mins[id] = Number(el.value); S.aheadDirty = S.aheadDirty || {}; (S.aheadDirty[d.date] = S.aheadDirty[d.date] || {})[id] = true; saveAhead(d); renderToday(); } }
   else if (el.dataset.act === "planday") {
     const to = el.value; if (!to) return;
     const from = inPlan(id) ? "today" : (aheadOf(id) ? aheadOf(id).date : null);
