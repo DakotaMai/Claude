@@ -69,9 +69,33 @@ textarea{width:100%;min-height:220px;font:15px/1.6 Figtree,sans-serif;padding:10
 .tag{display:inline-block;font-size:12px;font-weight:600;color:var(--out);border:1px solid var(--out);border-radius:99px;padding:0 7px;margin-left:6px;vertical-align:2px;text-decoration:none}
 .rm{border:0;background:none;color:var(--mute);min-height:32px;padding:4px 8px;font-size:18px}
 .row .m{display:flex;align-items:center;gap:4px}
+.xb{border:2px solid var(--job);border-radius:16px;padding:18px;margin-bottom:8px}
+.xb h2{margin:0;font-size:24px;font-weight:800}
+.xb>p{margin:4px 0 14px;color:var(--mute);font-size:14px}
+.xgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.xd{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:8px;align-content:start}
+.xd.today{border:2px solid var(--pink)}
+.xd.past{opacity:.55}
+.xd h3{margin:0;font-size:17px;font-weight:800;display:flex;justify-content:space-between;gap:8px}
+.xd h3 span{font-weight:600;font-size:13px;color:var(--pink)}
+.xs{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-top:2px}
+.xi{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;align-items:start;font-size:15px}
+.xi input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--job)}
+.xi small{display:block;color:var(--mute);font-size:13px}
+.xi.done label{text-decoration:line-through;color:var(--mute)}
+.xi.tr input{accent-color:var(--out)}
+.xi .rm{min-height:28px;padding:0 6px}
+.xadd{display:flex;gap:6px}
+.xadd input{flex:1;font:14px Figtree,sans-serif;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.xadd button{min-height:36px;padding:4px 10px;font-size:14px}
 @media(max-width:760px){.top{grid-template-columns:minmax(0,1fr);gap:16px}.blk em{display:none}.row{grid-template-columns:3.6em 26px minmax(0,1fr) auto;gap:10px}.row .t{font-size:17px}}
 </style>
 
+<div class="band" id="xbBand" hidden style="padding-bottom:0"><div class="wrap"><section class="xb" aria-label="Christmas break">
+  <h2>Christmas break</h2>
+  <p>Wed 23 Dec to Sun 3 Jan. Training, plans and a light house job or two each day; tick as you go. Training is copied from Training Desk on 22 Dec, so if Training Desk moves a session, Training Desk is right. Add anything else in a day's box.</p>
+  <div class="xgrid" id="xgrid"></div>
+</section></div></div>
 <div class="band"><div class="wrap">
   <div class="top">
     <div>
@@ -188,10 +212,50 @@ function watchDay(db,uid){
       render();
     },()=>{clearTimeout(tmo);sync.textContent="Saved on this device only"});
     watchDay(db,uid);
+    xDoc=db.doc("data/users/"+uid+"/xmas-2026");
+    xDoc.onSnapshot(s=>{if(!s.exists)return;const d=s.data();xTicks={...(d.ticks||{})};xAdds=JSON.parse(JSON.stringify(d.adds||{}));store.set("xb.ticks",xTicks);store.set("xb.adds",xAdds);renderX()},()=>{});
     setInterval(()=>{if(today()!==dayKey){const k=today();const d=store.get("sr.day."+k,null)||{};ticks=d.ticks||{};added=d.added||[];watchDay(db,uid);render()}},60000);
   }catch(e){sync.textContent="Saved on this device only"}
 })();
 
+
+// Christmas break 2026: Wed 23 Dec to Sun 3 Jan. Training from Training Desk (22 Dec), plans from the calendar.
+const XB=[
+ ["2026-12-23","Wed 23 Dec",[["11:00","Easy run, 30 min by feel","Before Mom and nails"]],[["13:00","Meet Mom"],["14:00","Nails"],["","Last working day: finished at 1pm"]],[["Washing on, hang it before you go out",15],["Fridge: clear space for the Christmas food",15]]],
+ ["2026-12-24","Thu 24 Dec",[["09:00","Strength A (gym 8–4)","Front squat, push press, step-ups, pull-ups. Leave 2 reps in the tank for Saturday's tempo"]],[["","Christmas shopping and food shop"]],[["Clean the bathroom",30],["Change the bed",20]]],
+ ["2026-12-25","Fri 25 Dec",[["","Rest day","Merry Christmas! Tempo run is tomorrow morning"]],[["","Christmas Day"]],[["Wash up and a quick kitchen wipe before bed",15]]],
+ ["2026-12-26","Sat 26 Dec",[["10:00","Tempo run, river path (priority)","10 min warm-up, 3 × 3 min at 5:30–6:00/km, 2 min easy between, cool-down. Start at the slow end"]],[["","Boxing Day"]],[["Recycling and bins: the Christmas mountain",15],["Washing on and hung",15],["The Saturday reset is below if you fancy it",0]]],
+ ["2026-12-27","Sun 27 Dec",[["10:00","Strength B, legs light (gym 8–4)","Bench, seated cable row, light lunges, light RDL"]],[],[["Dust and hoover the front room",30],["Fold and put away the washing",15]]],
+ ["2026-12-28","Mon 28 Dec",[["","Rest day","Bank holiday. Bike test and sprints tomorrow"]],[],[["Kitchen: surfaces, hob, sweep and mop",30],["Food: use up the leftovers, list what you need",10]]],
+ ["2026-12-29","Tue 29 Dec",[["10:00","Bike test, speed run and Strength A (gym 8–8)","20-min nasal bike test, 5 × 1 min fast with 3 min float at race pace, then Strength A. Hyrox session tomorrow: 2 reps in the tank on legs"]],[["","Leighton cover (only if they need you)"],["","Arrange the coffee with Sarah"]],[["Washing on and hung",15],["Change the bed",20]]],
+ ["2026-12-30","Wed 30 Dec",[["10:00","Hyrox session, zones 2–3 (gym 8–8)","Ski, wall balls, bike × 3, then row 300 m into sled push 125 kg × 5. Moving well, not fast"]],[["","Leighton cover (only if they need you)"]],[["Clean the bathroom",30],["Hoover upstairs and the stairs",20]]],
+ ["2026-12-31","Thu 31 Dec",[["10:00","Tempo run (gym 6–4 or river path)","3 × 3 min at 5:30–6:00/km. Heavy legs from the sled? Stay at the slow end"]],[["","Leighton cover (only if they need you)"],["","New Year's Eve"]],[["Bins, recycling and a 10-minute tidy",15],["Fridge: clear out before New Year",15]]],
+ ["2027-01-01","Fri 1 Jan",[["10:00","Strength B, legs light (gym 10–4)","Or take today off and do it Sunday after the easy run. Late night? Bench and row only, or skip it. Lights out by 23:00 for class"]],[["","New Year's Day"]],[["Nothing planned: have a day off",0]]],
+ ["2027-01-02","Sat 2 Jan",[["08:15","Hyrox class, first of 2027","Pace your own stations, efficiency over speed"]],[],[["The Saturday reset is below",0]]],
+ ["2027-01-03","Sun 3 Jan",[["10:00","Easy run, 40 min by feel","Chatty pace; tired legs from class are fine"]],[["","Back to work tomorrow: Leighton follow-ups go live"]],[["Washing on and hung",15],["Change the bed",20],["Clear the desk for Monday",10]]]
+];
+let xTicks=store.get("xb.ticks",{}),xAdds=store.get("xb.adds",{}),xDoc=null;
+const saveX=async()=>{store.set("xb.ticks",xTicks);store.set("xb.adds",xAdds);if(xDoc)try{await xDoc.set({ticks:{...xTicks},adds:JSON.parse(JSON.stringify(xAdds)),ts:Date.now()})}catch(e){sync.textContent="Couldn't save to your other devices just now"}};
+function renderX(force){
+  const t=today();
+  if(t<"2026-12-22"||t>"2027-01-03"){$("xbBand").hidden=true;return}
+  $("xbBand").hidden=false;
+  if(!force&&document.activeElement&&document.activeElement.closest&&document.activeElement.closest("#xgrid .xadd"))return;
+  const item=(id,cls,name,note)=>`<div class="xi ${cls}${xTicks[id]?" done":""}"><input type="checkbox" id="x_${id}" data-x="${id}"${xTicks[id]?" checked":""}><label for="x_${id}">${name}${note?`<small>${esc(note)}</small>`:""}</label><span></span></div>`;
+  $("xgrid").innerHTML=XB.map(([d,lab,tr,ev,hs])=>{
+    const adds=xAdds[d]||[];
+    let h=`<div class="xd${d===t?" today":""}${d<t?" past":""}"><h3>${lab}${d===t?"<span>Today</span>":""}</h3><div class="xs">Training</div>`;
+    h+=tr.map((x,i)=>x[1]==="Rest day"?`<div class="xi"><span></span><span>Rest day<small>${esc(x[2])}</small></span><span></span></div>`:item(d+":t"+i,"tr",(x[0]?`<b>${x[0]}</b> `:"")+esc(x[1]),x[2])).join("");
+    if(ev.length)h+=`<div class="xs">Plans</div>`+ev.map(x=>`<div class="xi"><span></span><span>${x[0]?`<b>${x[0]}</b> `:""}${esc(x[1])}</span><span></span></div>`).join("");
+    h+=`<div class="xs">House</div>`+hs.map((x,i)=>x[1]?item(d+":h"+i,"",esc(x[0]),x[1]+" min"):`<div class="xi"><span></span><span style="color:var(--mute)">${esc(x[0])}</span><span></span></div>`).join("");
+    h+=adds.map(a=>`<div class="xi${xTicks[a.id]?" done":""}"><input type="checkbox" id="x_${a.id}" data-x="${a.id}"${xTicks[a.id]?" checked":""}><label for="x_${a.id}">${esc(a.text)}</label><button class="rm" type="button" data-xrm="${d}|${a.id}" aria-label="Remove ${esc(a.text)}">×</button></div>`).join("");
+    h+=`<form class="xadd" data-xd="${d}"><input name="t" placeholder="Add a plan or job" aria-label="Add to ${lab}"><button type="submit">Add</button></form></div>`;
+    return h}).join("");
+}
+$("xgrid").addEventListener("change",e=>{const id=e.target.dataset.x;if(!id)return;xTicks[id]=e.target.checked?Date.now():false;if(!e.target.checked)delete xTicks[id];saveX();renderX()});
+$("xgrid").addEventListener("click",e=>{const v=e.target.dataset&&e.target.dataset.xrm;if(!v)return;const [d,id]=v.split("|");xAdds[d]=(xAdds[d]||[]).filter(a=>a.id!==id);delete xTicks[id];saveX();renderX()});
+$("xgrid").addEventListener("submit",e=>{e.preventDefault();const f=e.target,d=f.dataset.xd,v=f.t.value.trim();if(!v)return;(xAdds[d]=xAdds[d]||[]).push({id:"a"+Date.now().toString(36),text:v.slice(0,200)});f.t.value="";saveX();renderX(true);const n=document.querySelector(`.xadd[data-xd="${d}"] input`);if(n)n.focus()});
+renderX();setInterval(renderX,60000);
 // live=false gives the day as first planned (no ticks, no extras), to measure how far ahead you are.
 function plan(live=true){
   const tk=live?ticks:{};
